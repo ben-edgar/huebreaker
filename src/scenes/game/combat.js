@@ -5,7 +5,7 @@ import { canDamage } from '../../logic/hues.js';
 import { flipHue, HUE_CYAN } from '../../logic/hues.js';
 import { effectiveStats } from '../../logic/enemyTypes.js';
 import { mergeDropMods } from '../../logic/shards.js';
-import { rollDrop } from '../../logic/economy.js';
+import { dropAmount } from '../../logic/economy.js';
 import { modifierEffects } from '../../logic/modifiers.js';
 import { spawnScorePopup, squashEnemy, killPunch } from './fx.js';
 import {
@@ -315,13 +315,13 @@ export function damageEnemy(scene, enemy, dmg = 1, crit = false) {
   // run + permanent Scavenger/Wealth mods merged in — and the chain's
   // +1%/chain drop bonus (cap +20%) merged into the SAME mods object, so
   // the roll stays ONE draw and ?seed= stays honest. Singularity (v3 M3)
-  // skips the roll: EVERY enemy drops. Midas Touch multiplies the value.
+  // guarantees EVERY enemy drops, at its normal value (dropAmount —
+  // no rng draw). Midas Touch multiplies the value.
   // Elites (v3 M5) roll with dropChance ×1.5 (cap 1) and shardValue +2.
   const mods = mergeDropMods(eff, scene.permDropMods);
   mods.dropBonus += chainDropBonus(scene);
-  const amount = eff.dropAll
-    ? 1
-    : rollDrop(dropType, scene.dropRng, { ...mods, elite: wasElite });
+  const amount = dropAmount(dropType, scene.dropRng,
+    { ...mods, elite: wasElite }, { dropAll: eff.dropAll });
   // v3-M8 wave modifiers: Shard Rush drops ×2, Iron Rain ×1.5 (the wave's
   // modifier scales the haul of every kill while it stands).
   const waveDropMul = modifierEffects(scene.waveModifier)?.dropMul ?? 1;
@@ -420,9 +420,8 @@ function creditDownedPartner(scene, p) {
   const eff = scene.runEffects;
   const mods = mergeDropMods(eff, scene.permDropMods);
   mods.dropBonus += chainDropBonus(scene);
-  const amount = eff.dropAll
-    ? 1
-    : rollDrop(p.type, scene.dropRng, { ...mods, elite: p.elite === true });
+  const amount = dropAmount(p.type, scene.dropRng,
+    { ...mods, elite: p.elite === true }, { dropAll: eff.dropAll });
   const waveDropMul = modifierEffects(scene.waveModifier)?.dropMul ?? 1;
   if (amount > 0) {
     scene.shardPickups.spawn(

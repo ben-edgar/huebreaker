@@ -13,7 +13,7 @@
 export const PERM_TRACKS = [
   { id: 'hull', name: 'Hull', desc: '+1 starting life', maxTier: 2, prices: [150, 400] },
   { id: 'precision', name: 'Precision', desc: '+8% fire rate', maxTier: 3, prices: [100, 225, 450] },
-  { id: 'magnetism', name: 'Magnetism', desc: '+20% pickup radius', maxTier: 3, prices: [75, 175, 350] },
+  { id: 'magnetism', name: 'Magnetism', desc: '+20% pickup radius: shards recharge ability', maxTier: 3, prices: [75, 175, 350] },
   { id: 'scavenger', name: 'Scavenger', desc: '+5% shard drop chance', maxTier: 3, prices: [120, 275, 500] },
   { id: 'coolant', name: 'Coolant', desc: '-15% ability cooldown', maxTier: 2, prices: [125, 300] },
 ];

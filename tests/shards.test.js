@@ -9,7 +9,9 @@ import {
   permDropMods, mergeDropMods, permPickupMultiplier, effectivePickupRadius,
   driftRadius, shouldCollect, sweepTargets,
 } from '../src/logic/shards.js';
-import { rollDrop } from '../src/logic/economy.js';
+import { rollDrop, dropValueFor, dropAmount } from '../src/logic/economy.js';
+import { upgradeById } from '../src/logic/upgrades.js';
+import { trackById } from '../src/logic/shop.js';
 
 test('permDropMods: Scavenger tiers add 5% drop chance each, never a value bonus', () => {
   assert.deepEqual(permDropMods({ scavenger: 0 }), { dropBonus: 0, valueBonus: 0 });
@@ -48,6 +50,49 @@ test('merged mods feed rollDrop: scavenger raises chance, wealth raises value', 
   // Diver: 0.3 + 0.2 = 0.5 chance — drops below, not above, the line.
   assert.equal(rollDrop('diver', () => 0.49, mods), 2); // 1 + 1
   assert.equal(rollDrop('diver', () => 0.51, mods), 0);
+});
+
+test('dropValueFor: type value, Wealth and elite bonus, no rng draw', () => {
+  assert.equal(dropValueFor('diver'), 1);
+  assert.equal(dropValueFor('tank'), 3);
+  assert.equal(dropValueFor('sniper', { valueBonus: 1 }), 3, 'Wealth +1');
+  assert.equal(dropValueFor('diver', { elite: true }), 3, 'elite +2');
+  assert.equal(dropValueFor('tank', { elite: true, valueBonus: 1 }), 6);
+  assert.equal(dropValueFor('diver', { valueBonus: -5 }), 1, 'floored at 1');
+});
+
+test('dropAmount without Singularity: rolls like rollDrop, misses pay 0', () => {
+  assert.equal(dropAmount('tank', () => 0.5, {}, {}), 3);
+  assert.equal(dropAmount('diver', () => 0.99, {}, {}), 0);
+  assert.equal(dropAmount('diver', () => 0.1, { valueBonus: 1 }), 2, 'Wealth');
+  assert.equal(dropAmount('diver', () => 0.4, { elite: true }), 3,
+    'elite chance 0.45, value +2');
+  assert.equal(dropAmount('diver', () => 0.99, { elite: true }), 0);
+});
+
+test('dropAmount with Singularity (dropAll): always drops at NORMAL value, no rng draw', () => {
+  let draws = 0;
+  const wouldMiss = () => { draws += 1; return 0.99; };
+  assert.equal(dropAmount('diver', wouldMiss, {}, { dropAll: true }), 1,
+    'would have missed the 30% roll');
+  assert.equal(dropAmount('tank', wouldMiss, {}, { dropAll: true }), 3,
+    'type value, not the old flat 1');
+  assert.equal(dropAmount('diver', wouldMiss, { valueBonus: 2 }, { dropAll: true }), 3,
+    'Wealth included');
+  assert.equal(dropAmount('tank', wouldMiss, { elite: true, valueBonus: 1 }, { dropAll: true }), 6,
+    'elite bonus + Wealth included');
+  assert.equal(draws, 0, 'guaranteed drops consume no drop-rng draws');
+});
+
+test('Magnet copy (v6-M4d): card desc and every levelDesc, Hangar Magnetism', () => {
+  const magnet = upgradeById('magnet');
+  assert.match(magnet.desc, /more shards mid-wave, ability back sooner/);
+  assert.equal(magnet.levelDescs.length, 3);
+  for (const d of magnet.levelDescs) {
+    assert.match(d, /more shards mid-wave, ability back sooner/);
+  }
+  assert.match(trackById('magnetism').desc, /shards recharge ability/);
+  assert.match(trackById('magnetism').desc, /^\+20% pickup radius/);
 });
 
 test('permPickupMultiplier / effectivePickupRadius: +20% per Magnetism tier', () => {

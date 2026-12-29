@@ -1,0 +1,41 @@
+[
+ {
+  "name": "m4c direct pickup: a shard worth 4 adds 4 to HUD counter and run balance, not 1",
+  "viewport": "small",
+  "query": "scene=Game&ship=whisper&god=1&seed=7&tutorial=0",
+  "steps": [
+   { "wait": 800 },
+   { "waitFor": "window.game.scene.getScene('Game').waveCardStart === null", "timeout": 10000 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); window.__col0 = g.shardPickups.collected; g.shardPickups.spawn(g.player.sprite.x, g.player.sprite.y, 4); return g.shardPickups.collected === window.__col0; })()", "expect": { "equals": true } },
+   { "waitFor": "window.game.scene.getScene('Game').shardPickups.collected === window.__col0 + 4", "timeout": 3000 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); return [g.shardPickups.collected, g.shardsEarned, g.shardText.text, g.runShards()]; })()", "expect": { "equals": [4, 4, "4", 4] } }
+  ]
+ },
+ {
+  "name": "m4c swept pickup: a shard worth 4 swept at wave end adds 4 too",
+  "viewport": "small",
+  "query": "scene=Game&ship=whisper&god=1&seed=7&tutorial=0",
+  "steps": [
+   { "wait": 800 },
+   { "waitFor": "window.game.scene.getScene('Game').waveCardStart === null", "timeout": 10000 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); window.__col0 = g.shardPickups.collected; g.shardPickups.spawn(g.player.sprite.x, g.player.sprite.y - 350, 4); g.shardPickups.sweep(g.player.sprite.x, g.player.sprite.y); return g.shardPickups.collected === window.__col0; })()", "expect": { "equals": true } },
+   { "waitFor": "window.game.scene.getScene('Game').shardPickups.collected === window.__col0 + 4", "timeout": 4000 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); return [g.shardPickups.collected, g.shardsEarned, g.shardText.text]; })()", "expect": { "equals": [4, 4, "4"] } }
+  ]
+ },
+ {
+  "name": "m4c the 4 reach the save after Game Over",
+  "viewport": "small",
+  "query": "scene=Game&ship=whisper&god=1&seed=7&tutorial=0",
+  "steps": [
+   { "wait": 800 },
+   { "waitFor": "window.game.scene.getScene('Game').waveCardStart === null", "timeout": 10000 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); g.shardPickups.spawn(g.player.sprite.x, g.player.sprite.y, 4); return true; })()" },
+   { "waitFor": "window.game.scene.getScene('Game').shardPickups.collected === 4", "timeout": 3000 },
+   { "eval": "window.game.scene.getScene('Game').debugEndRun()", "expect": { "equals": true } },
+   { "waitForScene": "GameOver", "timeout": 6000 },
+   { "eval": "JSON.parse(localStorage.getItem('huebreaker.save.v2')).shards === 4", "expect": { "equals": true } },
+   { "eval": "(() => { const go = window.game.scene.getScene('GameOver'); return [go.shardText.text, go.shardTotalText.text]; })()", "expect": { "equals": ["SHARDS EARNED +4", "TOTAL: 4"] } }
+  ]
+ }
+]

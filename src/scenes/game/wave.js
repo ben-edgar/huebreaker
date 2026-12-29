@@ -142,6 +142,12 @@ export function startWave(scene, n, now) {
   // including the first): charges = stacks, so a fresh Aegis pick is live
   // from the next wave on (M5; the Bulwark ship reuses this in M7).
   scene.aegisCharges = scene.runEffects.aegis;
+  // v6-M4a: the ability is fully charged at every wave start. Do NOT touch
+  // abilityChargeArmed here: if it was still charging, the flag stays set
+  // so updateAbilityHud fires the ready chime exactly once when the new
+  // timestamp turns ready; if it was already charged, the flag is already
+  // clear, so this refill must not chime again.
+  scene.abilityReadyAt = now;
   // Shield Battery (v3 M3): arm the regen clock for one Aegis charge every
   // shieldRegenMs; null without the upgrade (or until it is picked — the
   // next wave boundary arms it).

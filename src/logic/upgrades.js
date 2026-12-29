@@ -274,8 +274,8 @@ export const UPGRADE_POOL = [
 
   {
     id: 'magnet', name: 'Magnet', rarity: 'common', maxLevel: 3,
-    desc: '+60% shard pickup radius',
-    levelDescs: ['+60% shard pickup radius', '+120% shard pickup radius', '+180% shard pickup radius'],
+    desc: '+60% shard pickup radius: more shards mid-wave, ability back sooner',
+    levelDescs: ['+60% shard pickup radius: more shards mid-wave, ability back sooner', '+120% shard pickup radius: more shards mid-wave, ability back sooner', '+180% shard pickup radius: more shards mid-wave, ability back sooner'],
     levels: [0.6, 1.2, 1.8],
     evolvesWith: 'scavengerRun',
   },

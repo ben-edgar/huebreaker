@@ -12,11 +12,11 @@
     "timeout": 10000
    },
    {
-    "eval": "(() => { const g = window.game.scene.getScene('Game'); window.__abx0 = g.player.sprite.x; return [g.player.facing, g.abilityReadyAt, g.invulnUntil, g.abilityUses, g.abilityText.text]; })()",
+    "eval": "(() => { const g = window.game.scene.getScene('Game'); window.__abx0 = g.player.sprite.x; return [g.player.facing, g.abilityReadyAt <= g.time.now, g.invulnUntil, g.abilityUses, g.abilityText.text]; })()",
     "expect": {
      "equals": [
       1,
-      0,
+      true,
       0,
       0,
       "Z DASH"

@@ -54,7 +54,7 @@
       },
       {
         "name": "the ability is READY when the hint arms (nothing spent it before)",
-        "eval": "window.game.scene.getScene('Game').abilityReadyAt === 0",
+        "eval": "window.game.scene.getScene('Game').abilityReadyAt <= window.game.scene.getScene('Game').time.now",
         "expect": {
           "equals": true
         }
@@ -167,7 +167,7 @@
       },
       {
         "name": "the pulsing gold ring points at the ✦ button (e2e seam: tutorialPulses)",
-        "eval": "(() => { const g = window.game.scene.getScene('Game'); return [Boolean(g.tutorialPulses && g.tutorialPulses.length === 1), Boolean(g.tutorialPulses && !g.tutorialPulses[0].destroyed), g.abilityReadyAt === 0]; })()",
+        "eval": "(() => { const g = window.game.scene.getScene('Game'); return [Boolean(g.tutorialPulses && g.tutorialPulses.length === 1), Boolean(g.tutorialPulses && !g.tutorialPulses[0].destroyed), g.abilityReadyAt <= g.time.now]; })()",
         "expect": {
           "equals": [
             true,

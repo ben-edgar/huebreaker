@@ -93,7 +93,7 @@
    },
    {
     "name": "the ability is READY when the hint arms",
-    "eval": "window.game.scene.getScene('Game').abilityReadyAt === 0",
+    "eval": "window.game.scene.getScene('Game').abilityReadyAt <= window.game.scene.getScene('Game').time.now",
     "expect": {
      "equals": true
     }

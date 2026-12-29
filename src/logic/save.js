@@ -41,11 +41,18 @@ import {
   sanitizeMetBosses, sanitizeMetModifiers, sanitizeKills,
   sanitizeBossBestTimes, foldCodexKills,
 } from './codex.js';
+import { mergeSaves, mergeUnknownIntoBackup } from './saveMerge.js';
 
 /** localStorage key for the save. Historical v2 name, kept on purpose:
  *  v2 saves already on disk under this key are what the v3 migration folds
  *  (the version inside the payload is authoritative — see the header). */
 export const SAVE_KEY = 'huebreaker.save.v2';
+
+/** Backup key (v6-M5): every saveGame also writes the full save here, a
+ *  key older versions never read or write. loadSave merges both keys so an
+ *  older version's lossy re-save cannot wipe newer progress; the backup
+ *  write preserves fields this build does not know (saveMerge.js). */
+export const BACKUP_KEY = 'huebreaker.save.backup';
 
 /** v1's high-score key (re-exported from highscore.js; fold-in reads it). */
 export const V1_HIGH_SCORE_KEY = HIGH_SCORE_KEY;
@@ -394,64 +401,79 @@ function v1HighScore(storage) {
  *   only raise it; the old key is never rewritten or deleted);
  * - version > SAVE_VERSION → defaultSave(), and the stored key is left
  *   untouched so a future version's data survives an app downgrade's read.
+ * - v6-M5: both SAVE_KEY and BACKUP_KEY are read and merged (saveMerge.js)
+ *   BEFORE sanitising, so fields an older version dropped on re-save come
+ *   back from the backup. A corrupt/missing main key with a good backup
+ *   loads the backup; a corrupt/missing backup is simply ignored. The
+ *   merged result is sanitised as before — unknown ids are dropped from
+ *   the returned save, but they survive on disk because saveGame overlays
+ *   onto the raw backup instead of writing its sanitised copy over it.
  * Never throws, never writes.
  * @param {{getItem?: Function, setItem?: Function}} [storage]
  * @returns {object} a valid save object
  */
+function parseStoredSave(storage, key) {
+  const raw = safeGet(storage, key);
+  if (raw === null) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return isPlainObject(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export function loadSave(storage) {
-  const raw = safeGet(storage, SAVE_KEY);
-  if (raw === null) {
-    // No save yet: fresh save, v1 high score folded in.
+  const parsed = parseStoredSave(storage, SAVE_KEY);
+  // Unknown FUTURE version in the main key: hand back a fresh save but do
+  // not touch the key (a newer build's data survives an app downgrade).
+  if (typeof parsed?.version === 'number' && parsed.version > SAVE_VERSION) {
+    return defaultSave();
+  }
+  const backupParsed = parseStoredSave(storage, BACKUP_KEY);
+  // A future-version backup is not merged either: this build cannot
+  // understand it, and the main key above already carries this build's view.
+  const backup = (typeof backupParsed?.version === 'number'
+    && backupParsed.version > SAVE_VERSION) ? null : backupParsed;
+  const merged = mergeSaves(parsed, backup);
+  if (merged === null) {
+    // No usable save in either key: fresh, v1 high score folded in.
     const save = defaultSave();
     save.highScore = v1HighScore(storage);
     return save;
   }
 
-  let parsed;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    const save = defaultSave(); // corrupt JSON: fresh, v1 folded below
-    save.highScore = v1HighScore(storage);
-    return save;
-  }
-  if (!isPlainObject(parsed)) {
-    const save = defaultSave(); // e.g. `[1,2]` or `"text"`: not a save
-    save.highScore = v1HighScore(storage);
-    return save;
-  }
-
-  // Unknown FUTURE version: hand back a fresh save but do not touch the key.
-  if (typeof parsed.version === 'number' && parsed.version > SAVE_VERSION) {
-    return defaultSave();
-  }
-
   // Version 2: fold the legacy shape into v3 in memory, then sanitise.
-  if (parsed.version === 2) {
-    const save = sanitize(migrateV2(parsed));
+  if (merged.version === 2) {
+    const save = sanitize(migrateV2(merged));
     save.highScore = Math.max(save.highScore, v1HighScore(storage));
     return save;
   }
 
   // Version 1 / missing / non-numeric: v1 never wrote a save object, so
   // treat it as fresh and fold the v1 high score in.
-  if (parsed.version !== SAVE_VERSION) {
+  if (merged.version !== SAVE_VERSION) {
     const save = defaultSave();
     save.highScore = Math.max(save.highScore, v1HighScore(storage));
     return save;
   }
 
-  const save = sanitize(parsed);
+  const save = sanitize(merged);
   // Fold the v1 key in when it still holds the better score; never lower.
   save.highScore = Math.max(save.highScore, v1HighScore(storage));
   return save;
 }
 
 /**
- * Write the save back, stamped with the current version.
+ * Write the save back, stamped with the current version. Also writes the
+ * BACKUP_KEY (v6-M5): the current save overlaid onto the raw backup via
+ * mergeUnknownIntoBackup, so ids/fields this build does not know survive
+ * future-proofing. The higher-version refusal applies to the backup too:
+ * a newer-version backup is left untouched (the main key is still written).
+ * A backup write failure never undoes a persisted main key.
  * @param {{getItem?: Function, setItem?: Function}} storage
  * @param {object} save
- * @returns {boolean} true when persisted, false on any failure
+ * @returns {boolean} true when the main key persisted, false on any failure
  */
 export function saveGame(storage, save) {
   if (!storage || typeof storage.setItem !== 'function' || !isPlainObject(save)) {
@@ -475,10 +497,23 @@ export function saveGame(storage, save) {
       }
     }
     storage.setItem(SAVE_KEY, JSON.stringify({ ...save, version: SAVE_VERSION }));
-    return true;
   } catch {
     return false;
   }
+  // Backup (best-effort): same higher-version refusal, against BACKUP_KEY.
+  try {
+    const existingBackup = parseStoredSave(storage, BACKUP_KEY);
+    if (typeof existingBackup?.version === 'number'
+      && existingBackup.version > SAVE_VERSION) {
+      return true; // main persisted; a newer backup must not be clobbered
+    }
+    storage.setItem(BACKUP_KEY,
+      JSON.stringify(mergeUnknownIntoBackup(
+        { ...save, version: SAVE_VERSION }, existingBackup)));
+  } catch {
+    // Backup write failed (quota, etc.): the main key already persisted.
+  }
+  return true;
 }
 
 /**

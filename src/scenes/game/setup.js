@@ -227,6 +227,7 @@ export function initRunState(scene) {
   // makes a later double-count impossible (GameOver can never fire after a
   // quit), and the flag guards the quit path itself.
   scene.runBanked = false;
+  scene.quitRetryPending = false; // a lock-rejected quit retry is pending
   // Physics is frozen by up to three independent holders; the world only
   // runs again when the LAST holder lets go (see syncPhysicsPause), so
   // e.g. resuming the user pause must not stomp the wave-card freeze.

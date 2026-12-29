@@ -256,8 +256,14 @@ export default class Codex extends Phaser.Scene {
     this.scene.bringToTop();
     // The Title's attract backdrop may still be running underneath (the
     // Ship Select / Hangar pattern): stop it now so the codex never burns
-    // a full simulation behind a menu.
-    if (this.scene.isActive('Game')) this.scene.stop('Game');
+    // a full simulation behind a menu — EXCEPT when the Codex opened
+    // over How To Play (from: 'HowTo' / HowTo still active): that Game
+    // is the Title's attract backdrop, and stopping it left the Title
+    // with no backdrop when BACK returned there (v6-M6b). Leaving it
+    // running behind the dim costs nothing and restores itself.
+    if (!this.scene.isActive('HowTo') && this.scene.isActive('Game')) {
+      this.scene.stop('Game');
+    }
     this.touch = isTouchDevice();
     this.save = loadSave(browserStorage());
     this.entries = codexView(this.save);

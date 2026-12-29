@@ -61,7 +61,7 @@ import { updateDrone } from './game/drone.js';
 import { tickCallouts } from './game/callouts.js';
 import { maybeStartDive } from './game/dive.js';
 import { updateReadability } from './game/readability.js';
-import { pauseGame, resumeFromPause, layoutPauseOverlay, wireAutoPause } from './game/pause.js';
+import { pauseGame, resumeFromPause, quitToHangar, layoutPauseOverlay, wireAutoPause } from './game/pause.js';
 import { wireSceneInput } from './game/input.js';
 import {
   updateAbilityHud, maybeAutoUseAbility, debugAbilityRecharge,
@@ -338,6 +338,11 @@ export default class Game extends Phaser.Scene {
   /** Unfreeze and shift every saved timestamp past the paused window. */
   resumeFromPause() {
     resumeFromPause(this);
+  }
+
+  /** Quit to the Hangar, banking the run once the change is accepted. */
+  quitToHangar() {
+    quitToHangar(this);
   }
 
   /**

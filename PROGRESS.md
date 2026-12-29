@@ -28,7 +28,7 @@ Seven milestones, each worker → reviewer → fix-ups, committed and pushed. Ba
 
 None — M1 to M7 all done, Final QA run.
 
-PR: (URL appended below after creation)
+PR: NOT OPENED — `gh pr create` failed with HTTP 401 (requires authentication). Branch `overnight-v6` is pushed and ready; open the PR manually with `gh pr create --base main --head overnight-v6 --title "HUEBREAKER v6: BINARY fix, lift-to-flip, fair gaps, save backup" --body-file shots/pr-body.md` after `gh auth login`.
 
 ## v6 M4 — ability/shards (DONE) / M5 — save backup+merge (DONE) (Ben's note: the first background full-suite run overlapped M1 edits and does NOT count): v5 final result — 809 unit tests pass; full e2e 313/314, flaky timing specs green on solo retry.
 

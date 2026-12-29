@@ -16,15 +16,18 @@
 // non-touch devices, so keyboard play is unchanged.
 // In demo mode (?demo=1) the decisions come from src/logic/autopilot.js.
 // v3 M1a: the ship moves across the FULL canvas-width playfield, and its
-// speed scales with the playfield width (speedScale in src/logic/
-// playfield.js) for keyboard and autopilot alike.
+// speed scales with the playfield width (shipSpeedScale in src/logic/
+// shipMotion.js, capped at 1.4x since v6-M3b) for keyboard and autopilot
+// alike. v6-M3a: keyboard motion ramps (logic/shipMotion.js) instead of
+// jumping to full speed on the first frame.
 /* global Phaser */
 import { autopilotDecide } from '../logic/autopilot.js';
 import { HUE_MAGENTA, altHueForShot, flipHue } from '../logic/hues.js';
 import { shipById } from '../logic/ships.js';
 import { playSfxInScene } from '../audio/Sfx.js';
 import { playfieldOf } from '../ui/viewport.js';
-import { PLAYFIELD_MARGIN, speedScale } from '../logic/playfield.js';
+import { PLAYFIELD_MARGIN } from '../logic/playfield.js';
+import { clampFrameMs, rampVelocity, shipSpeedScale } from '../logic/shipMotion.js';
 import { clamp } from '../logic/layout.js';
 import { buildShipTextures, buildAccentTexture, SHIP_DRAW } from './shipTextures.js';
 import { buildShipSigilTextures } from './enemies/textures.js';
@@ -179,6 +182,8 @@ export default class Player {
      * -1 left; default +1). The Whisper's Dash bursts toward it.
      */
     this.facing = 1;
+    /** v6-M3a: current ramped keyboard velocity (px/s, signed); 0 at rest. */
+    this._velX = 0;
     /** Touch steering (v2 M2): finger x to follow, or null when not dragging. */
     this.touchTargetX = null;
     /** True while a touch is held in the drag zone (auto-fire). */
@@ -349,23 +354,36 @@ export default class Player {
    * v3 M1a: the ship's move speed for THIS frame — the base (ship + run
    * upgrades) speed times the playfield width scale, so a wide screen gives
    * the ship proportionally more room to cross. 1x at the 540 reference
-   * width, capped at 2x (src/logic/playfield.js speedScale).
+   * width, capped at 1.4x (v6-M3b: src/logic/shipMotion.js shipSpeedScale;
+   * the uncapped-2x speedScale is left for formation columnSpacing).
+   * Banking (tickFeel) also uses this as its max, so it follows the cap.
    * @returns {number} px/s
    */
   moveSpeed() {
-    return this.speed * speedScale(playfieldOf(this.scene).width);
+    return this.speed * shipSpeedScale(playfieldOf(this.scene).width);
   }
 
-  /** @param {number} time Phaser time in ms. @param {import('./Bullets.js').default} bullets */
-  update(time, bullets) {
+  /** @param {number} time Phaser time in ms. @param {number} delta frame delta in ms. @param {import('./Bullets.js').default} bullets */
+  update(time, delta, bullets) {
     if (!this.keys) return; // attract-mode ship is autopilot-driven only
     const goingLeft = this.keys.left.isDown || this.keys.a.isDown;
     const goingRight = this.keys.right.isDown || this.keys.d.isDown;
     // Facing tracks the last direction actually moved (v3 M4: the Dash aims).
     if (goingRight && !goingLeft) this.facing = 1;
     else if (goingLeft && !goingRight) this.facing = -1;
-    const speed = this.moveSpeed();
-    this.sprite.setVelocityX((goingRight ? speed : 0) - (goingLeft ? speed : 0));
+    // v6-M3a: ramp keyboard velocity (90ms up / 60ms down, reversal drops
+    // the old direction at once) instead of jumping to full speed. The
+    // delta is capped so a slow frame cannot jump the ship. Touch steering
+    // below stays direct, so it zeroes the ramped velocity instead.
+    const dt = Number.isFinite(delta) && delta > 0 ? clampFrameMs(delta) : 1000 / 60;
+    if (this.touchTargetX !== null && !this.dead) {
+      this._velX = 0;
+      this.sprite.setVelocityX(0);
+    } else {
+      const dir = (goingRight ? 1 : 0) - (goingLeft ? 1 : 0);
+      this._velX = rampVelocity(this._velX, dir, this.moveSpeed(), dt);
+      this.sprite.setVelocityX(this._velX);
+    }
     this.placeAccent();
 
     // Hue flip on a fresh press of X or Shift (JustDown = one flip per press).
@@ -505,6 +523,7 @@ export default class Player {
   /** Blow the ship up: hide it and disable its body so nothing can hit it. */
   die() {
     this.dead = true;
+    this._velX = 0; // v6-M3a: death resets the ramp
     this.recoilBaseY = null;
     // v5-M11: no bank, no plume while wrecked.
     this.bankDeg = 0;
@@ -520,6 +539,7 @@ export default class Player {
   /** Put the ship back at its start position after a respawn delay. */
   respawn() {
     this.dead = false;
+    this._velX = 0; // v6-M3a: respawn restarts the ramp from rest
     this.recoilBaseY = null;
     // v5-M11: the teleport must not read as one huge movement frame —
     // reset the bank and the movement sampler before the next tickFeel.

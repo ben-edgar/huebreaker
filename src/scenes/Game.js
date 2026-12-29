@@ -530,7 +530,7 @@ export default class Game extends Phaser.Scene {
         maybeAutoUseAbility(this, time, divers);
       } else {
         const before = this.player.hue;
-        this.player.update(time, this.bullets);
+        this.player.update(time, delta, this.bullets);
         if (this.player.hue !== before) {
           this.noteHueFlip(time);
         }

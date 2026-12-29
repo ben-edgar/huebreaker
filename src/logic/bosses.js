@@ -139,8 +139,12 @@ export const BOSS_DEFS = {
         intervalMs: 4200, // ~2.2 s of calm between walls: the dodge window
         bulletSpeed: 185,
         spacing: 52, // bullets this far apart across the field
-        gapHalfWidth: 34, // no bullet fires within this of the gap centre
-        volleysPerSweep: 6, // the gap crosses the field in this many walls
+        // v6-M3c: the gap width is the shared fair-gap rule in
+        // src/logic/gaps.js (170 x shipSpeedScale(width) between bullet
+        // centres, centre clamped inside both ends) — no fixed
+        // gapHalfWidth. 8 walls there and back keeps the slowest ship
+        // reachable at every width up to 3440 px (6 only to ~3300).
+        volleysPerSweep: 8, // the gap crosses the field in this many walls
       },
       // Falling columns from FIXED x positions, telegraphed by faint
       // warning strips for the full 400 ms before they fire.
@@ -554,6 +558,15 @@ BOSS_DEFS.coil = {
     thresholds: coilPhaseThresholds(COIL_SEGMENT_HP, COIL_HEAD_HP),
   },
 };
+/**
+ * v6-M3d: walls per full gap crossing for THE CONDUCTOR's curtain —
+ * the ONE named value for the tell and the curtain (both read it).
+ * 8 there and back (4 legs each way) keeps the slowest ship reachable
+ * from ~2075 px wide, where 4 walls moved the gap half the field and
+ * ANVIL could not make it in the ~3.6 s between curtains.
+ */
+export const CONDUCTOR_WALLS_PER_CROSSING = 8;
+
 // THE CONDUCTOR (v5-M8 task 4, DESIGN): its volleys LAND ON THE
 // SOUNDTRACK'S BAR LINES — the scheduler's clock (getBarBeat) drives the
 // whole fight, shown by a visible metronome glow that carries the timing
@@ -585,10 +598,15 @@ BOSS_DEFS.conductor = {
   attacks: {
     // Every pattern fires ON a bar line (no intervals: the grid is the
     // clock). All obey the fair-fire rules (aimed shots ride the
-    // chokepoint; the curtain's gap is 76 wide and SLOWER than the
-    // Warden's sweep; the radial is half the Twin Gate's speed).
+    // chokepoint; the curtain's gap is the shared fair-gap rule in
+    // src/logic/gaps.js (170 x shipSpeedScale(width) between bullet
+    // centres) and SLOWER than the Warden's sweep; the radial is half
+    // the Twin Gate's speed).
     fan: { shots: 3, spreadDeg: 14, speed: 215 },
-    curtain: { spacing: 54, gapHalfWidth: 38, speed: 165 },
+    curtain: {
+      spacing: 54, speed: 165,
+      wallsPerCrossing: CONDUCTOR_WALLS_PER_CROSSING, // 8 there and back
+    },
     radial: { count: 8, speed: 100 },
     // The telegraph floor (DESIGN ≥ 400 ms); the entity widens it to a
     // full beat when the tempo allows (conductorTellMs).

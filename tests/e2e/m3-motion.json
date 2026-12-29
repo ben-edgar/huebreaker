@@ -1,0 +1,56 @@
+[
+  {
+    "name": "M3a keyboard ramp: a short press moves the ship a little, then it stops on its own",
+    "viewport": "phone",
+    "query": "scene=Game&wave=1&god=1&tutorial=0&seed=3",
+    "steps": [
+      { "waitFor": "(() => { const g = window.game.scene.getScene('Game'); return g && g.waveCardStart === null; })()", "timeout": 10000 },
+      { "wait": 300 },
+      { "eval": "(() => { const p = window.game.scene.getScene('Game').player; window.__x0 = p.sprite.x; return p._velX; })()", "expect": { "equals": 0 } },
+      { "press": "ArrowRight", "ms": 80 },
+      { "wait": 400 },
+      {
+        "name": "moved a little (ramped, not a full-speed jump) and stopped",
+        "eval": "window.game.scene.getScene('Game').player._velX",
+        "expect": { "equals": 0 }
+      },
+      {
+        "name": "displacement is small but real",
+        "eval": "(() => { const p = window.game.scene.getScene('Game').player; const dx = p.sprite.x - window.__x0; return dx > 3 && dx < 35; })()",
+        "expect": { "equals": true }
+      }
+    ]
+  },
+  {
+    "name": "M3a reversal: holding left after holding right moves left at ramped (not instant-full) speed",
+    "viewport": "phone",
+    "query": "scene=Game&wave=1&god=1&tutorial=0&seed=3",
+    "steps": [
+      { "waitFor": "(() => { const g = window.game.scene.getScene('Game'); return g && g.waveCardStart === null; })()", "timeout": 10000 },
+      { "wait": 300 },
+      { "keyDown": "ArrowRight" },
+      { "wait": 400 },
+      { "eval": "(() => { const p = window.game.scene.getScene('Game').player; window.__x1 = p.sprite.x; return p._velX > 150; })()", "expect": { "equals": true } },
+      { "keyUp": "ArrowRight" },
+      { "keyDown": "ArrowLeft" },
+      { "wait": 60 },
+      {
+        "name": "one frame into the reversal the ship is moving left but not yet at full speed",
+        "eval": "(() => { const p = window.game.scene.getScene('Game').player; return p._velX < 0 && p._velX > -p.moveSpeed(); })()",
+        "expect": { "equals": true }
+      },
+      { "wait": 350 },
+      {
+        "name": "held left: ship ends up left of where the right hold left it, moving left",
+        "eval": "(() => { const p = window.game.scene.getScene('Game').player; return p.sprite.x < window.__x1 - 20 && p._velX < -150; })()",
+        "expect": { "equals": true }
+      },
+      { "keyUp": "ArrowLeft" },
+      {
+        "name": "after release the ramped velocity decays to exactly 0",
+        "waitFor": "window.game.scene.getScene('Game').player._velX === 0",
+        "timeout": 1500
+      }
+    ]
+  }
+]

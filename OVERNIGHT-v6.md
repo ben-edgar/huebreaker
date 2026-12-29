@@ -15,7 +15,7 @@ one who writes the game's code tonight (see "Who writes the code" in
    reported twice and it ruins the run it happens in.
 2. Act on the playtest: lift your finger to flip hue on phones (M2), smoother
    ship movement and fair gaps in bullet walls (M3), and an ability and shards
-   that matter during the wave (M4).
+   that matter during the wave, with shards that pay what they show (M4).
 3. Stop older versions on the website from wiping newer progress (M5).
 4. Fix six bugs found in review (M6, M7).
 
@@ -90,8 +90,8 @@ Add a "v6" section to `DESIGN.md` with:
 - the lift-to-flip rules (M2);
 - the ship's speed cap and ramp times, and the gap rule with its numbers for
   each attack (M3);
-- the ability recharge and shard rules, with the exact How to Play, Magnet and
-  Magnetism text (M4);
+- the ability recharge and shard rules, what each shard pays, and the exact How
+  to Play, Magnet and Magnetism text (M4);
 - the save backup format and merge rules (M5).
 
 Numbers and text go in data tables in `src/logic/`. Keep it to about a page:
@@ -223,10 +223,11 @@ formation spacing (`columnSpacing`) uses it and must not change. Check anything
 else that calls `moveSpeed()` (the banking uses it as its maximum).
 
 **c. The Warden's wall** (`src/logic/bosses.js`: `spacing: 52`,
-`gapHalfWidth: 34`). Most openings are 104 px between bullet centers, which leaves 58 px of
-slack for a 32 px ship, and they shrink to 34–85 px at the field edges. The
-widest hitbox is ANVIL's at 60 px (then BULWARK's at 53 px), and ANVIL
-physically doesn't fit through some of the walls. Bullets are 14 px wide.
+`gapHalfWidth: 34`). Most openings are 104 px between bullet centers, which
+leaves 58 px of slack for a 32 px ship, and they shrink to 34–85 px at the
+field edges. The widest hitbox is ANVIL's at 60 px (then BULWARK's at 53 px),
+and ANVIL physically doesn't fit through some of the walls. Bullets are 14 px
+wide.
 
 - **The gap rule.** Every opening is at least `170 × shipSpeedScale(width)` px
   between bullet centers (170 on a phone in portrait, 238 on a wide screen),
@@ -238,9 +239,9 @@ physically doesn't fit through some of the walls. Bullets are 14 px wide.
   (ANVIL, 170 px/s before the boost), check that it can cross from one opening
   to the next in at most 85% of the time between walls:
   `(step − (opening − hitbox − 14)) / speed`. If it can't, use more walls per
-  crossing so the gap moves less each time (`volleysPerSweep` counts there and back; 8 works for
-  both bosses at every width up to 3440 px, today's 6 for the Warden up to
-  about 3300 px). Don't raise the speed cap for this.
+  crossing so the gap moves less each time (`volleysPerSweep` counts there and
+  back; 8 works for both bosses at every width up to 3440 px, today's 6 for the
+  Warden up to about 3300 px). Don't raise the speed cap for this.
 - The gold lane must match the real opening. The gap is worked out in three
   places in `src/entities/Boss.js` (`runWardenAttacks`, `openSweepLane`,
   `drawSweepLanes`): make all three use one shared function.
@@ -297,7 +298,7 @@ touch) is fully charged when a wave starts. `startWave` in
 **b. Shards picked up during the wave charge the ability.** A friend said: "I am
 not sure if it matters if I pick up shards or not, or why the shard radius
 increasing is good? If I get them all at the end of the round anyway." Keep the
-sweep at the end of the wave and every payout exactly as they are.
+sweep at the end of the wave: swept shards still pay in full.
 
 - New: each shard the ship picks up itself during the wave takes 0.5 s off the
   ability's remaining cooldown. That is per shard on screen, whatever its "+N"
@@ -311,7 +312,28 @@ sweep at the end of the wave and every payout exactly as they are.
   how many show at once, no flash, and only when time was really taken off.
 - If a shard finishes the recharge, the normal ready chime plays, once.
 
-**c. Explain it.**
+**c. A shard pays what it shows.** Today a shard that pops up "+4" pays 1:
+`collect` in `src/entities/ShardPickups.js` adds 1 to `this.collected` whatever
+`rec.value` is, and the HUD, the card-screen balance and the bank all read that
+number. So Wealth, Midas Touch, elites, tanks and the Shard Rush and Iron Rain
+waves pay nothing extra.
+
+- Add the shard's value instead of 1. Check everything that reads it: the HUD
+  counter, rerolls and locks, Quit to Hangar, Game Over, the saved total and the
+  "collect shards" mission.
+- **Singularity** has the same problem from the other side. It promises that
+  every enemy drops a shard, but its branch (`eff.dropAll` in
+  `src/scenes/game/combat.js`, once for a normal kill and once for a BINARY
+  partner) also sets every drop to 1, so after this fix it would pay less than
+  not having it. With Singularity every enemy drops, at its normal value: type,
+  elite bonus and Wealth included. Use one shared function for both places.
+- Boss payouts, Greed and Hue Nova shards are worth 1 each and don't change.
+- Without upgrades, killing everything through wave 10 goes from about 85 shards
+  to about 138, inside DESIGN's target of 90 to 140. The design always counted
+  the values, so don't change drop chances, shard values or prices to make up
+  for it.
+
+**d. Explain it.**
 
 - How to Play (`src/logic/howto.js`) has no room for more lines: on desktop the
   page already ends right above the TUTORIAL button. Replace the two lines that
@@ -324,14 +346,14 @@ sweep at the end of the wave and every payout exactly as they are.
   helps: more shards during the wave means the ability is back sooner. The
   Hangar line is one short line of small text, so check that it fits at 390×844.
 
-Don't change how many shards anything pays, even if a number on screen looks
-off to you: note it in the morning summary instead.
-
-Tests: unit tests for the recharge math. e2e: use the ability, clear the wave,
-it's ready when the next one starts, for the starter ship and for ANVIL (the
-longest cooldown, 20 s), with exactly one chime; a direct pickup takes off 0.5
-s; a swept shard and a Hue Nova shard don't; a pickup while charged changes
-nothing. Look at How to Play, the card and the Hangar at all three sizes.
+Tests: unit tests for the recharge math and for the drop value with and without
+Singularity, Wealth and an elite. e2e: use the ability, clear the wave, it's
+ready when the next one starts, for the starter ship and for ANVIL (the longest
+cooldown, 20 s), with exactly one chime; a direct pickup takes off 0.5 s; a
+swept shard and a Hue Nova shard don't; a pickup while charged changes nothing;
+a shard worth 4 (`scene.shardPickups.spawn(x, y, 4)`) adds 4 to the HUD, picked
+up or swept, still takes off only 0.5 s, and the 4 reach the save after Game
+Over. Look at How to Play, the card and the Hangar at all three sizes.
 
 ### M5. Older versions must not wipe newer progress
 
@@ -465,8 +487,9 @@ with a resize during the tell.
   they fly in, a late wave, lift-to-flip through a wave clear, a card pick, a
   pause and a resume, a Warden, a CONDUCTOR and a WEAVER fight flown with ANVIL
   and with the starter ship, the ability ready at each new wave and sped up by
-  shards, a pause and resume in each v5 boss fight, and the codex. Screenshot
-  every screen at all three sizes, look at each one, and fix what's wrong.
+  shards, a run with Wealth whose shards all reach the bank, a pause and resume
+  in each v5 boss fight, and the codex. Screenshot every screen at all three
+  sizes, look at each one, and fix what's wrong.
 - Saves: v4 and v5 saves load with nothing lost; M5's v4-wipe test passes.
   Generate a populated `tests/fixtures/save-v6.json` from tonight's code and
   extend the compat test to load it too.

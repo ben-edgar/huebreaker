@@ -1,0 +1,140 @@
+[
+ {
+  "name": "M1: binary hit while flying in, partner left alive — orb rebuilds, can be killed, wave clears, no stuck rescue",
+  "viewport": "phone",
+  "query": "scene=Game&wave=7&seed=3&god=1&tutorial=0",
+  "steps": [
+   {"wait": 800},
+   {"expectScene": "Game"},
+   {
+    "name": "wait for a paired binary still flying in, just above its slot",
+    "waitFor": "(() => { const g = window.game.scene.getScene('Game'); const b = g.enemies.group.getChildren().find((e) => e.active && e.type === 'binary' && e.pair && e.pair.active && e.state === 'entering' && e.y > e.baseY - 110 && e.y < e.baseY - 4 && !(e.linkedFrom && e.linkedFrom.active)); if (!b) return false; window.__orb = b; window.__partner = b.pair; return true; })()",
+    "timeout": 10000
+   },
+   {
+    "name": "hit it while flying in: it goes DOWN (hp 0, state down, faded)",
+    "eval": "(() => { const g = window.game.scene.getScene('Game'); const applied = g.debugHitType('binary', 9, (e) => e === window.__orb); return [applied >= 1, window.__orb.active, window.__orb.hp === 0, window.__orb.state === 'down', window.__orb.alpha < 1, window.__partner.active]; })()",
+    "expect": {"equals": [true, true, true, true, true, true]}
+   },
+   {
+    "name": "it REBUILDS in its slot: hp 1, alpha 1, state formation",
+    "waitFor": "window.__orb.active && window.__orb.state === 'formation' && window.__orb.hp === 1 && window.__orb.alpha === 1",
+    "timeout": 5000
+   },
+   {
+    "name": "and it sways from its slot",
+    "wait": 300
+   },
+   {
+    "eval": "(() => { const o = window.__orb; return [Math.abs(o.y - o.baseY) < 2, Math.abs(o.x - o.baseX) <= o.swayAmplitude + 1]; })()",
+    "expect": {"equals": [true, true]}
+   },
+   {
+    "name": "the rebuilt orb can be killed",
+    "eval": "(() => { const g = window.game.scene.getScene('Game'); const applied = g.debugHitType('binary', 9, (e) => e === window.__orb); return [applied >= 1, !window.__orb.active]; })()",
+    "expect": {"equals": [true, true]}
+   },
+   {
+    "name": "clear the rest and the wave ends",
+    "waitFor": "(() => { const g = window.game.scene.getScene('Game'); if (!g.upgradeScreen && g.waveCardStart === null) g.debugKillN(99); return !!g.upgradeScreen; })()",
+    "timeout": 15000
+   },
+   {"eval": "window.game.scene.getScene('Game').stuckRescues", "expect": {"equals": 0}}
+  ]
+ },
+ {
+  "name": "M1: binary hit while flying in, partner then killed — both die, wave clears, no stuck rescue",
+  "viewport": "phone",
+  "query": "scene=Game&wave=7&seed=3&god=1&tutorial=0",
+  "steps": [
+   {"wait": 800},
+   {
+    "name": "wait for a paired binary still flying in, just above its slot",
+    "waitFor": "(() => { const g = window.game.scene.getScene('Game'); const b = g.enemies.group.getChildren().find((e) => e.active && e.type === 'binary' && e.pair && e.pair.active && e.state === 'entering' && e.y > e.baseY - 110 && e.y < e.baseY - 4 && !(e.linkedFrom && e.linkedFrom.active) && !(e.pair.linkedFrom && e.pair.linkedFrom.active)); if (!b) return false; window.__orb = b; window.__partner = b.pair; return true; })()",
+    "timeout": 10000
+   },
+   {
+    "name": "down the flying-in orb, then kill its partner inside the window: both die for good",
+    "eval": "(() => { const g = window.game.scene.getScene('Game'); g.debugHitType('binary', 9, (e) => e === window.__orb); const downed = window.__orb.state === 'down'; g.debugHitType('binary', 9, (e) => e === window.__partner); return [downed, !window.__orb.active, !window.__partner.active]; })()",
+    "expect": {"equals": [true, true, true]}
+   },
+   {"wait": 2000},
+   {
+    "name": "nothing rebuilds",
+    "eval": "[!window.__orb.active, !window.__partner.active, window.game.scene.getScene('Game').enemies.group.getChildren().filter((e) => e.active && e.type === 'binary' && e.state === 'down').length === 0]",
+    "expect": {"equals": [true, true, true]}
+   },
+   {
+    "name": "clear the rest and the wave ends",
+    "waitFor": "(() => { const g = window.game.scene.getScene('Game'); if (!g.upgradeScreen && g.waveCardStart === null) g.debugKillN(99); return !!g.upgradeScreen; })()",
+    "timeout": 15000
+   },
+   {"eval": "window.game.scene.getScene('Game').stuckRescues", "expect": {"equals": 0}}
+  ]
+ },
+ {
+  "name": "M1: resize while a binary is down — it rebuilds in its NEW slot, no stuck rescue",
+  "viewport": "phone",
+  "query": "scene=Game&wave=7&seed=3&god=1&tutorial=0",
+  "steps": [
+   {"wait": 800},
+   {
+    "name": "wait for a paired binary still flying in, just above its slot",
+    "waitFor": "(() => { const g = window.game.scene.getScene('Game'); const b = g.enemies.group.getChildren().find((e) => e.active && e.type === 'binary' && e.pair && e.pair.active && e.state === 'entering' && e.y > e.baseY - 110 && e.y < e.baseY - 4 && !(e.linkedFrom && e.linkedFrom.active)); if (!b) return false; window.__orb = b; return true; })()",
+    "timeout": 10000
+   },
+   {
+    "name": "down it while flying in",
+    "eval": "(() => { const g = window.game.scene.getScene('Game'); g.debugHitType('binary', 9, (e) => e === window.__orb); return [window.__orb.hp === 0, window.__orb.state === 'down']; })()",
+    "expect": {"equals": [true, true]}
+   },
+   {"resize": "phone-landscape"},
+   {
+    "name": "it rebuilds in the new slot: hp 1, alpha 1, state formation, on baseY",
+    "waitFor": "window.__orb.active && window.__orb.state === 'formation' && window.__orb.hp === 1 && window.__orb.alpha === 1 && Math.abs(window.__orb.y - window.__orb.baseY) < 2",
+    "timeout": 5000
+   },
+   {
+    "name": "the rebuilt orb can be killed",
+    "eval": "(() => { const g = window.game.scene.getScene('Game'); const applied = g.debugHitType('binary', 9, (e) => e === window.__orb); return [applied >= 1, !window.__orb.active]; })()",
+    "expect": {"equals": [true, true]}
+   },
+   {
+    "name": "clear the rest and the wave ends",
+    "waitFor": "(() => { const g = window.game.scene.getScene('Game'); if (!g.upgradeScreen && g.waveCardStart === null) g.debugKillN(99); return !!g.upgradeScreen; })()",
+    "timeout": 15000
+   },
+   {"eval": "window.game.scene.getScene('Game').stuckRescues", "expect": {"equals": 0}}
+  ]
+ },
+ {
+  "name": "M1 safety net: forced hp 0 in formation is rescued through the kill path, wave ends, count 1",
+  "viewport": "phone",
+  "query": "scene=Game&wave=7&seed=3&god=1&tutorial=0",
+  "steps": [
+   {"wait": 800},
+   {
+    "name": "wait for a settled binary",
+    "waitFor": "(() => { const g = window.game.scene.getScene('Game'); const b = g.enemies.group.getChildren().find((e) => e.active && e.type === 'binary' && e.pair && e.state === 'formation'); if (!b) return false; window.__orb = b; return true; })()",
+    "timeout": 10000
+   },
+   {
+    "name": "force the bad state: hp 0, formation (no rebuild window)",
+    "eval": "(() => { const o = window.__orb; o.hp = 0; o.state = 'formation'; o.setAlpha(1); return [o.hp === 0, o.state === 'formation']; })()",
+    "expect": {"equals": [true, true]}
+   },
+   {
+    "name": "the safety net removes it",
+    "waitFor": "!window.__orb.active",
+    "timeout": 6000
+   },
+   {"eval": "window.game.scene.getScene('Game').stuckRescues", "expect": {"equals": 1}},
+   {
+    "name": "clear the rest and the wave ends",
+    "waitFor": "(() => { const g = window.game.scene.getScene('Game'); if (!g.upgradeScreen && g.waveCardStart === null) g.debugKillN(99); return !!g.upgradeScreen; })()",
+    "timeout": 15000
+   },
+   {"eval": "window.game.scene.getScene('Game').stuckRescues", "expect": {"equals": 1}}
+  ]
+ }
+]

@@ -12,6 +12,7 @@ import {
   ENEMY_W, SPACING_Y, TOP_Y, SWAY_AMPLITUDE,
 } from './constants.js';
 import { reprojectDive } from './relayout.js';
+import { settleToFormation } from './settle.js';
 
 /**
  * Re-place the formation against the CURRENT playfield rect after a
@@ -74,12 +75,18 @@ export function relayoutFormation(mgr, oldField = null, newField = null) {
         mgr.scene.tweens.killTweensOf(enemy);
         enemy.flyInTween = null;
         enemy.setPosition(enemy.baseX, enemy.baseY);
-        enemy.state = 'formation';
-        enemy.settleTimeMs = mgr.scene.time.now;
-        enemy.swayT = 0;
-        if (enemy.behavior === 'sniper') {
+        // v6-M1: through the shared guard (never settle over 'down').
+        if (settleToFormation(enemy, mgr.scene.time.now)
+          && enemy.behavior === 'sniper') {
           enemy.nextShotAt = enemy.settleTimeMs + SNIPER_FIRST_SHOT_MS;
         }
+      } else if (enemy.state === 'down') {
+        // v6-M1: a downed orb keeps its rebuild clock, but its fly-in
+        // tween must not drag it to the OLD slot — stop it and snap to
+        // the new one so the rebuild lands there.
+        mgr.scene.tweens.killTweensOf(enemy);
+        enemy.flyInTween = null;
+        enemy.setPosition(enemy.baseX, enemy.baseY);
       }
       continue;
     }
@@ -95,7 +102,14 @@ export function relayoutFormation(mgr, oldField = null, newField = null) {
         enemy.hoverY = enemy.baseY;
       }
     }
-    if (enemy.state === 'diving' && enemy.dive && oldField) {
+    if (slot && enemy.state === 'down') {
+      // v6-M1: keep the rebuild clock, but stop the fly-in tween from
+      // dragging the orb to the OLD slot — snap onto the new one so the
+      // rebuild lands there (the state stays 'down' until it rebuilds).
+      mgr.scene.tweens.killTweensOf(enemy);
+      enemy.flyInTween = null;
+      enemy.setPosition(enemy.baseX, enemy.baseY);
+    } else if (enemy.state === 'diving' && enemy.dive && oldField) {
       // v3 M1a resize safety (fixes v2's mid-dive quirk): re-project the
       // bezier control points / kamikaze origin by the rect change, then
       // snap the enemy onto the re-projected curve at its current progress
@@ -109,10 +123,10 @@ export function relayoutFormation(mgr, oldField = null, newField = null) {
       mgr.scene.tweens.killTweensOf(enemy);
       enemy.flyInTween = null;
       enemy.setPosition(enemy.baseX, enemy.baseY);
-      enemy.state = 'formation';
-      enemy.settleTimeMs = mgr.scene.time.now;
-      // Snipers re-arm their shot clock when snapped onto a new slot.
-      if (enemy.behavior === 'sniper') {
+      // v6-M1: through the shared guard (never settle over 'down').
+      if (settleToFormation(enemy, mgr.scene.time.now)
+        && enemy.behavior === 'sniper') {
+        // Snipers re-arm their shot clock when snapped onto a new slot.
         enemy.nextShotAt = enemy.settleTimeMs + SNIPER_FIRST_SHOT_MS;
       }
     } else if (slot && enemy.state === 'formation'

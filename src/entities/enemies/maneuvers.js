@@ -27,6 +27,7 @@ import {
   RETURN_SPEED, TANK_SWING_FACTOR,
 } from './constants.js';
 import { clamp } from '../../logic/layout.js';
+import { settleToFormation } from './settle.js';
 
 /**
  * Break one settled enemy off the formation: it dives at playerX along a
@@ -316,14 +317,13 @@ export function beginReturn(mgr, enemy) {
     duration: Math.max(600, (dist / RETURN_SPEED) * 1000),
     ease: 'Sine.easeInOut',
     onComplete: () => {
-      if (enemy.active) {
-        enemy.state = 'formation';
-        // Restart the sway ramp from zero so rejoining glides in.
-        enemy.settleTimeMs = mgr.scene.time.now;
-        enemy.swayT = 0;
+      // v6-M1: through the shared guard (a downed orb must not settle
+      // over 'down'); sway-ramp reset lives in the helper.
+      if (settleToFormation(enemy, mgr.scene.time.now)
+        && enemy.behavior === 'kamikaze') {
         // A kamikaze attacks once: after its dive it parks in the row as
         // a still target instead of re-launching forever.
-        if (enemy.behavior === 'kamikaze') enemy.kamiDelayMs = null;
+        enemy.kamiDelayMs = null;
       }
     },
   });

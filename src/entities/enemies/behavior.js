@@ -51,6 +51,7 @@ import {
   beginDive, beginKamikazeDive, fireSniperShot, spawnSplitlings, beginReturn,
   beginLancerCharge, fireWeaverCurtain, weaverNextShotAt,
 } from './maneuvers.js';
+import { settleToFormation } from './settle.js';
 
 /**
  * The TOTAL upgrade LEVELS the run holds at spawn time (v5-M3 build
@@ -210,13 +211,12 @@ function setupEnemy(mgr, o) {
     delay: flyInDelay(o.flyInOrder, FLY_IN_STAGGER / 1000) * 1000,
     ease: 'Sine.easeOut',
     onComplete: () => {
-      if (enemy.active) {
-        enemy.state = 'formation';
-        enemy.settleTimeMs = mgr.scene.time.now;
-        // Sway clock: per-enemy accumulated time so Slow Field / Frost
-        // (v3 M3) scale the sway speed without snapping the phase.
-        enemy.swayT = 0;
-        // Snipers arm their aimed-shot clock when they settle.
+      // v6-M1: settle through the shared guard — a BINARY orb downed
+      // mid fly-in keeps state 'down' (the tween still carried it to its
+      // slot) and rebuilds from there; arming clocks below is skipped.
+      if (!settleToFormation(enemy, mgr.scene.time.now)) return;
+      // Sway clock reset lives in settleToFormation.
+      // Snipers arm their aimed-shot clock when they settle.
         if (enemy.behavior === 'sniper') {
           enemy.nextShotAt = enemy.settleTimeMs + SNIPER_FIRST_SHOT_MS;
         }
@@ -244,7 +244,6 @@ function setupEnemy(mgr, o) {
           // the sniper-style clock (first one shortly after settling).
           enemy.nextShotAt = mgr.scene.time.now + WEAVER_FIRST_SHOT_MS;
         }
-      }
     },
   });
 }
@@ -614,11 +613,11 @@ export function updateFormation(mgr, timeMs, player = null) {
     if (enemy.state === 'down') {
       enemy.downT = (enemy.downT ?? 0) + dt * slow;
       if (!binaryInWindow(enemy.downT)) {
-        enemy.state = 'formation';
+        // Rebuild: the one legitimate down -> formation transition.
+        settleToFormation(enemy, timeMs, { force: true });
         enemy.down = false;
         enemy.hp = BINARY_REBUILD_HP;
         enemy.maxHp = BINARY_REBUILD_HP;
-        enemy.swayT = 0;
         enemy.setAlpha(1);
         mgr.expandRing(enemy.x, enemy.y, enemy.hue, 2.4, 320);
         playSfxInScene(mgr.scene, 'enemyBinary');
@@ -712,16 +711,16 @@ export function updateFormation(mgr, timeMs, player = null) {
       // game time — the react window the DESIGN asks for.
       const pd = enemy.preDive;
       if (!pd) {
-        enemy.state = 'formation';
+        settleToFormation(enemy, timeMs);
       } else {
         pd.t += dt * slow;
         if (preDiveDone(pd.t)) {
           enemy.preDive = null;
-          enemy.state = 'formation';
           // beginDive requires 'formation' — hand it back first, then
           // launch. A refused launch (killed this very frame) just leaves
           // the enemy settled in its slot.
-          if (beginDive(mgr, enemy, pd.targetX, { pattern: pd.pattern })) {
+          if (settleToFormation(enemy, timeMs)
+            && beginDive(mgr, enemy, pd.targetX, { pattern: pd.pattern })) {
             if (pd.log) {
               // v5-M12: the diveLog entry is filed at the LAUNCH (the tell
               // delays it 350 ms) — same seeded order as before. durationMs

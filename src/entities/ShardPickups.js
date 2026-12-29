@@ -59,7 +59,8 @@ export default class ShardPickups {
     this.scene = scene;
     /** @type {Array<{sprite: Phaser.GameObjects.Image, value: number, collected: boolean, sweeping: boolean}>} */
     this.shards = [];
-    /** Shards collected so far this run (the HUD run counter). */
+    /** Shard VALUE collected so far this run (the HUD run counter):
+     *  each pickup banks its `value`, not 1 — a "+4" shard pays 4. */
     this.collected = 0;
     /** Live "+N" pickup popups (bounded by POPUP_MAX; e2e seam). */
     this.activePopups = 0;
@@ -165,7 +166,7 @@ export default class ShardPickups {
     explodeCapped(this.scene, this.fx, 8, rec.sprite.x, rec.sprite.y);
     this.spawnValuePopup(rec.sprite.x, rec.sprite.y, rec.value);
     rec.sprite.destroy();
-    this.collected += 1;
+    this.collected += Math.max(1, Math.floor(rec.value) || 1);
     playSfxInScene(this.scene, 'shardPickup');
     if (this.onCollect) this.onCollect(rec);
   }

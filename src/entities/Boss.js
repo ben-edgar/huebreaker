@@ -31,9 +31,10 @@ import {
   phaseIndexForFrac, phasePipFractions, phaseThresholdsRescaled,
   radialAngles, radialOffsetDeg,
   volleyOffsetDeg, offsetAimVelocities, alternateHue, segmentHuesFor,
-  shieldCycleHue, sweepGapCenter, sweepWallXs, sweepGapSpan,
+  shieldCycleHue,
   columnXsForEvent,
 } from '../logic/bosses.js';
+import { gapWallForVolley } from '../logic/gaps.js';
 import {
   eclipsePhaseForFrac, ECLIPSE_SWAP_INTERVAL_MS, MIRROR_SHIELD_CYCLE_MS,
   coilPhaseIndex, conductorPhaseThresholds,
@@ -1007,10 +1008,12 @@ export default class Boss {
       const field = playfieldOf(this.scene);
       const x0 = field.x + 26;
       const x1 = field.right - 26;
-      const center = sweepGapCenter(this.sweepIndex, x0, x1,
-        a.sweep.volleysPerSweep);
-      const xs = sweepWallXs(x0, x1, a.sweep.spacing, center,
-        a.sweep.gapHalfWidth);
+      const wall = gapWallForVolley({
+        volleyIndex: this.sweepIndex, x0, x1,
+        spacing: a.sweep.spacing, volleysPerSweep: a.sweep.volleysPerSweep,
+        width: field.width,
+      });
+      const xs = wall.xs;
       const lane = this.openSweepLane(this.sweepIndex, sAt);
       if (lane) {
         // The wall is airborne: the lane stays, and the notch now rides
@@ -1064,7 +1067,7 @@ export default class Boss {
 
   /**
    * v4-M11: open (or reuse) the telegraph lane for volley `volleyIndex`.
-   * The lane shows the ACTUAL open span of the wall (sweepGapSpan — the
+   * The lane shows the ACTUAL open span of the wall (gapWallForVolley — the
    * interval between the real bullets around the gap centre), so the gold
    * marker always matches the dodge. Idempotent: called every frame of
    * the telegraph window, it only builds the lane once.
@@ -1090,13 +1093,14 @@ export default class Boss {
     const x0 = field.x + 26;
     const x1 = field.right - 26;
     const s = this.def.attacks.sweep;
-    const center = sweepGapCenter(volleyIndex, x0, x1,
-      s.volleysPerSweep);
-    const span = sweepGapSpan(x0, x1, s.spacing, center,
-      s.gapHalfWidth);
+    const wall = gapWallForVolley({
+      volleyIndex, x0, x1, spacing: s.spacing,
+      volleysPerSweep: s.volleysPerSweep, width: field.width,
+    });
     const lane = {
-      volleyIndex, center, left: span.left, right: span.right,
-      width: span.width, at: telStart, fired: false,
+      volleyIndex, center: wall.center, left: wall.span.left,
+      right: wall.span.right,
+      width: wall.span.width, at: telStart, fired: false,
       spawnY: null, clearAt: telStart + 200,
       gfx: this.scene.add.graphics().setDepth(1),
       glyph: this.scene.add.text(0, 0, SIGIL_GLYPH[SIGIL_TRI], {
@@ -1134,13 +1138,14 @@ export default class Boss {
         const s = this.def.attacks.sweep;
         const x0 = field.x + 26;
         const x1 = field.right - 26;
-        lane.center = sweepGapCenter(lane.volleyIndex, x0, x1,
-          s.volleysPerSweep);
-        const span = sweepGapSpan(x0, x1, s.spacing, lane.center,
-          s.gapHalfWidth);
-        lane.left = span.left;
-        lane.right = span.right;
-        lane.width = span.width;
+        const wall = gapWallForVolley({
+          volleyIndex: lane.volleyIndex, x0, x1, spacing: s.spacing,
+          volleysPerSweep: s.volleysPerSweep, width: field.width,
+        });
+        lane.center = wall.center;
+        lane.left = wall.span.left;
+        lane.right = wall.span.right;
+        lane.width = wall.span.width;
       }
       const w = lane.width;
       // The floor lane: from the field top to the bottom, steady.

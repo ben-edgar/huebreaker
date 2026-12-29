@@ -8,11 +8,12 @@ at runtime with jsfxr.
 
 ## Who writes the code
 
-Only my local model, Qwen 4 35B A3B, edits the game's production code. It runs
-unattended overnight in the pi harness, one `OVERNIGHT*.md` prompt per version,
-each on its own `overnight-vN` branch. Other tools and models can review the
-code, build test tooling and help with setup, but they don't change the game
-itself: bugs they find go into the next overnight prompt.
+Only my local models edit the game's production code. Qwen 4 35B A3B wrote v1
+to v5, and Muse Glimmer 1.5 30B writes v6. They run unattended overnight in the
+Pi harness, one `OVERNIGHT*.md` prompt per version, each on its own
+`overnight-vN` branch. Other tools and models can review the code, build test
+tooling and help with setup, but they don't change the game itself: bugs they
+find go into the next overnight prompt.
 
 ## How to play
 
@@ -357,7 +358,9 @@ any time. `?tutorial=0` opts out entirely (used by the test suite).
 ### Abilities
 
 Every ship has one **active ability** on a cooldown, fired with **`Z`** (or
-the **✦ button** bottom-left on touch). A cooldown ring around the indicator
+the **✦ button** bottom-left on touch). The ability is fully charged when
+each wave starts, and every shard you pick up yourself mid-wave takes 0.5 s
+off its remaining cooldown (swept shards and HALO's Hue Nova shards don't). A cooldown ring around the indicator
 under SCORE (and around the touch button) fills as it recharges — gold when
 ready. The ability never fires while the world is frozen (pause menu, upgrade
 cards, WAVE card) and the demo autopilot uses it too, when a diver closes in.
@@ -608,7 +611,8 @@ these are added:
 - **Hold** that finger down to auto-fire (same cooldown as Space); releasing
   stops.
 - **◆ button** (bottom-right) flips the hue — works while another finger
-  drags.
+  drags. Lifting the steering finger also flips the hue (one lift = one
+  flip); the button still flips without lifting.
 - **✦ button** (bottom-left) fires the ship's **ability** — the cooldown
   ring draws around it (see Abilities).
 - **Pause button** (top-right) opens the pause menu (tap RESUME, or the
@@ -742,7 +746,11 @@ seen (**`metModifiers`**), the lifetime kill counts per enemy id
 (**`kills`**, folded in from every run's kill tallies at each run end) and
 the best boss kill time in seconds per boss id (**`bossBestTimes`**, absent
 = never beaten, recorded the moment a boss fight is won).
-The Hangar's purchases (and ship/cosmetic equips) are saved immediately via
+Every save also writes the same JSON to a second key, `huebreaker.save.backup`,
+which older versions on the website never touch; on load the two keys are
+merged (unions of unlocks/met lists, per-id maxima, best-time minima) so an
+older version's lossy re-save cannot wipe newer progress. The Hangar's
+purchases (and ship/cosmetic equips) are saved immediately via
 the pure transitions in `src/logic/hangar.js`.
 The save is stamped with a `version` number; saves from an older version are
 migrated on load (v1's `huebreaker.highscore` key is folded in once, then

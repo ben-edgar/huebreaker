@@ -35,6 +35,34 @@ function framedParent() {
   return null;
 }
 
+/**
+ * The frame element's top/left in PARENT DOCUMENT coordinates, or null
+ * when not framed or unreadable (v6-M7(e)). getBoundingClientRect() is
+ * viewport-relative, so the parent's scroll offset (its visual
+ * viewport's, falling back to scrollY/scrollX) converts it to document
+ * coordinates — the same space visibleViewport's parent offsets live
+ * in. Every access is guarded: cross-origin frames throw on even the
+ * simplest read, and that must fall back to "frame at 0,0" (null).
+ * @returns {{top: number, left: number} | null}
+ */
+function framedRect() {
+  try {
+    if (!window.parent || window.parent === window) return null;
+    const frame = window.frameElement;
+    if (!frame || typeof frame.getBoundingClientRect !== 'function') return null;
+    const parent = window.parent;
+    const pvv = parent.visualViewport;
+    const rect = frame.getBoundingClientRect();
+    return {
+      top: rect.top + (Number.isFinite(pvv?.offsetTop) ? pvv.offsetTop : (parent.scrollY ?? 0)),
+      left: rect.left + (Number.isFinite(pvv?.offsetLeft) ? pvv.offsetLeft : (parent.scrollX ?? 0)),
+    };
+  } catch (_e) {
+    // Cross-origin / unreadable frame: treat as unframed (no subtraction).
+    return null;
+  }
+}
+
 /** Size key of a visibleViewport result (dedupe guard for refresh). */
 function keyOf(vp) {
   return `${vp.width}x${vp.height}+${vp.top}+${vp.left}`;
@@ -48,7 +76,7 @@ function keyOf(vp) {
 export function applyViewportSize() {
   if (!shell) return;
   const vv = window.visualViewport || null;
-  const vp = visibleViewport(window, vv, framedParent());
+  const vp = visibleViewport(window, vv, framedParent(), framedRect());
   const key = keyOf(vp);
   if (key === lastKey) return;
   lastKey = key;

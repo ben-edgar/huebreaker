@@ -1,0 +1,105 @@
+[
+ {
+  "name": "M6b: Title -> How To Play -> Codex -> back -> back keeps the Title attract backdrop running",
+  "viewport": "desktop",
+  "query": "scene=Title&tutorial=0",
+  "steps": [
+   { "wait": 800 },
+   { "expectScene": "Title" },
+   {
+    "name": "the attract backdrop is running before any overlay",
+    "eval": "(() => { const g = window.game.scene.getScene('Game'); return [window.game.scene.isActive('Game'), g.attract === true]; })()",
+    "expect": { "equals": [true, true] }
+   },
+   { "name": "open HOW TO PLAY", "tapObject": "window.game.scene.getScene('Title').howToHit" },
+   { "waitFor": "window.game.scene.isActive('HowTo')", "timeout": 3000 },
+   { "wait": 350 },
+   { "name": "open the CODEX over How To Play", "tapObject": "window.game.scene.getScene('HowTo').codexButton" },
+   { "waitFor": "window.game.scene.isActive('Codex')", "timeout": 3000 },
+   { "wait": 350 },
+   {
+    "name": "the attract backdrop survives opening the Codex over How To Play",
+    "eval": "(() => { const g = window.game.scene.getScene('Game'); return [window.game.scene.isActive('Codex'), window.game.scene.isActive('HowTo'), window.game.scene.isActive('Game'), g.attract === true]; })()",
+    "expect": { "equals": [true, true, true, true] }
+   },
+   { "name": "BACK from the codex lands on How To Play", "press": "H" },
+   { "waitForNotScene": "Codex", "timeout": 3000 },
+   { "wait": 350 },
+   { "name": "BACK from the overlay reaches the Title", "press": "H" },
+   { "waitForNotScene": "HowTo", "timeout": 3000 },
+   { "wait": 350 },
+   {
+    "name": "the attract backdrop is still running on the Title",
+    "eval": "(() => { const g = window.game.scene.getScene('Game'); return [window.game.scene.isActive('Title'), window.game.scene.isActive('Game'), g.attract === true, g.gamePaused === false]; })()",
+    "expect": { "equals": [true, true, true, true] }
+   }
+  ]
+ },
+ {
+  "name": "M6a/c: pausing in a COIL SERPENT fight shifts its attack clocks and the boss fight clock",
+  "viewport": "phone",
+  "query": "scene=Game&boss=coil&god=1&seed=5&tutorial=0",
+  "steps": [
+   {
+    "name": "the fight begins",
+    "waitFor": "(() => { const g = window.game.scene.getScene('Game'); return g.boss && g.boss.state === 'fighting' && g.boss.def.id === 'coil'; })()",
+    "timeout": 15000
+   },
+   {
+    "name": "capture the fan / spit remaining times and the fight clock when the fan is safely away",
+    "waitFor": "(() => { const g = window.game.scene.getScene('Game'); return g.boss && g.boss.nextFanAt - g.time.now > 1200; })()",
+    "timeout": 6000
+   },
+   {
+    "eval": "(() => { const g = window.game.scene.getScene('Game'); window.__m6FanLeft = g.boss.nextFanAt - g.time.now; window.__m6SpitLeft = g.boss.nextSpitAt - g.time.now; window.__m6FightStart = g.bossFightStartMs; return [window.__m6FanLeft > 1200, window.__m6FightStart > 0]; })()",
+    "expect": { "equals": [true, true] }
+   },
+   { "press": "P" },
+   { "waitFor": "window.game.scene.getScene('Game').gamePaused === true", "timeout": 1500 },
+   { "wait": 1200 },
+   { "press": "P" },
+   { "waitFor": "window.game.scene.getScene('Game').gamePaused === false", "timeout": 1500 },
+   {
+    "name": "the paused window shifted the fan and spit clocks (no burst on resume) and the fight clock",
+    "eval": "(() => { const g = window.game.scene.getScene('Game'); const fanLeft = g.boss.nextFanAt - g.time.now; const spitLeft = g.boss.nextSpitAt - g.time.now; return [Math.abs(fanLeft - window.__m6FanLeft) < 700, Math.abs(spitLeft - window.__m6SpitLeft) < 700, (g.bossFightStartMs - window.__m6FightStart) >= 800, (g.bossFightStartMs - window.__m6FightStart) < 2500]; })()",
+    "expect": { "equals": [true, true, true, true] }
+   }
+  ]
+ },
+ {
+  "name": "M6d: QUIT TO HANGAR while the transition lock is held does not bank; it banks exactly once when the change is accepted",
+  "viewport": "small",
+  "query": "scene=Game&tutorial=0",
+  "storage": {
+   "huebreaker.save.v2": "{\"version\":2,\"shards\":100,\"highScore\":0,\"equippedShip\":\"whisper\",\"unlockedShips\":[\"whisper\"],\"perm\":{\"hull\":0,\"precision\":0,\"magnetism\":0,\"scavenger\":0},\"ownedCosmetics\":[\"color.neon\",\"trail.dot\",\"boom.burst\"],\"equippedCosmetics\":{\"color\":\"color.neon\",\"trail\":\"trail.dot\",\"boom\":\"boom.burst\"},\"settings\":{\"volume\":0.5,\"screenShake\":true}}"
+  },
+  "steps": [
+   { "wait": 800 },
+   { "waitFor": "window.game.scene.getScene('Game').waveCardStart === null", "timeout": 10000 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); g.score = 320; g.shardsEarned = 12; return true; })()", "expect": { "equals": true } },
+   { "press": "P" },
+   { "waitFor": "window.game.scene.getScene('Game').pauseOverlay !== null", "timeout": 1500 },
+   {
+    "name": "open SETTINGS (its openOverlay holds the transition lock ~160ms), then quit synchronously inside that window — the launch lands next frame, the lock is already held",
+    "eval": "(() => { const g = window.game.scene.getScene('Game'); g.pauseOverlay.rows[1].hit.emit('pointerdown'); g.quitToHangar(); const s = JSON.parse(localStorage.getItem('huebreaker.save.v2')); return [g.gamePaused === true, g.runBanked === false, g.bankedSave === undefined, s.shards === 100]; })()",
+    "expect": { "equals": [true, true, true, true] }
+   },
+   { "wait": 300 },
+   {
+    "name": "SETTINGS is up and the run is still paused and unbanked",
+    "eval": "(() => { const g = window.game.scene.getScene('Game'); return [window.game.scene.isActive('Settings'), g.gamePaused === true, g.runBanked === false]; })()",
+    "expect": { "equals": [true, true, true] }
+   },
+   { "name": "close SETTINGS back to the pause menu", "press": "Escape" },
+   { "waitFor": "!window.game.scene.isActive('Settings')", "timeout": 3000 },
+   { "wait": 700 },
+   { "waitForScene": "Hangar", "timeout": 4000 },
+   { "wait": 350 },
+   {
+    "name": "banked exactly once: shards and high score folded in one time",
+    "eval": "(() => { const s = JSON.parse(localStorage.getItem('huebreaker.save.v2')); return [s.shards, s.highScore]; })()",
+    "expect": { "equals": [112, 320] }
+   }
+  ]
+ }
+]

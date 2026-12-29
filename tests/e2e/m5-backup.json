@@ -1,0 +1,456 @@
+[
+ {
+  "name": "M5 backup: a v4-stripped main + full backup restores the five new ships, equipped anvil, met lists and kill counts (Hangar + ShipSelect + Codex)",
+  "viewport": "small",
+  "query": "scene=Title",
+  "storage": {
+   "huebreaker.save.v2": "{\"version\":3,\"shards\":1140,\"unlockedShips\":[\"whisper\",\"wasp\",\"bulwark\",\"prism\"],\"equippedShip\":\"whisper\",\"perm\":{\"hull\":2,\"precision\":3,\"magnetism\":2,\"scavenger\":1,\"coolant\":2},\"ownedCosmetics\":[\"color.neon\",\"trail.dot\",\"boom.burst\",\"color.amber\",\"color.void\",\"trail.plasma\",\"boom.supernova\"],\"equippedCosmetics\":{\"color\":\"color.void\",\"trail\":\"trail.plasma\",\"boom\":\"boom.supernova\"},\"settings\":{\"volume\":0.55,\"musicVolume\":0.35,\"shakeStrength\":40,\"colorblind\":true,\"reducedFlash\":true,\"vibration\":false},\"tutorialDone\":true,\"highScore\":61230,\"bestChain\":52,\"metEnemies\":[\"diver\",\"splitling\",\"sniper\",\"kamikaze\",\"tank\",\"splitter\",\"flinker\",\"guardian\",\"miner\",\"elite\"],\"stats\":{\"runs\":81,\"bestWave\":41,\"bosses\":{\"twinGate\":14,\"warden\":9,\"hiveQueen\":6},\"ships\":{\"whisper\":22,\"wasp\":13,\"bulwark\":9,\"prism\":27}},\"missions\":{\"active\":[\"bossFlawless\",\"tanks10\",\"rare3\"],\"progress\":{\"bossFlawless\":0,\"tanks10\":0,\"rare3\":0},\"completed\":[\"abilities3\",\"wave5\",\"runs3\"]},\"dailyBests\":{\"2026-12-06\":12040,\"2026-12-07\":20110,\"2026-12-08\":31555}}",
+   "huebreaker.save.backup": "{\"version\":3,\"shards\":1140,\"unlockedShips\":[\"whisper\",\"wasp\",\"bulwark\",\"prism\",\"lancet\",\"moth\",\"anvil\",\"echo\",\"halo\"],\"equippedShip\":\"anvil\",\"perm\":{\"hull\":2,\"precision\":3,\"magnetism\":2,\"scavenger\":1,\"coolant\":2},\"ownedCosmetics\":[\"color.neon\",\"trail.dot\",\"boom.burst\",\"color.amber\",\"color.void\",\"trail.plasma\",\"boom.supernova\"],\"equippedCosmetics\":{\"color\":\"color.void\",\"trail\":\"trail.plasma\",\"boom\":\"boom.supernova\"},\"settings\":{\"volume\":0.55,\"musicVolume\":0.35,\"shakeStrength\":40,\"colorblind\":true,\"reducedFlash\":true,\"vibration\":false},\"tutorialDone\":true,\"highScore\":61230,\"bestChain\":52,\"metEnemies\":[\"diver\",\"splitling\",\"sniper\",\"kamikaze\",\"tank\",\"splitter\",\"flinker\",\"guardian\",\"miner\",\"elite\",\"binary\",\"bastion\",\"lancer\",\"weaver\"],\"metBosses\":[\"twinGate\",\"warden\",\"hiveQueen\",\"eclipse\",\"loom\",\"mirror\",\"coil\",\"conductor\"],\"metModifiers\":[\"shardRush\",\"ironRain\"],\"kills\":{\"diver\":435,\"splitling\":96,\"sniper\":188,\"kamikaze\":143,\"tank\":123,\"splitter\":87,\"flinker\":74,\"guardian\":52,\"miner\":61,\"binary\":28,\"bastion\":17,\"lancer\":25,\"weaver\":15,\"elite\":36},\"bossBestTimes\":{\"twinGate\":38.4,\"warden\":51.2,\"hiveQueen\":63.9,\"eclipse\":47.5,\"loom\":58.1,\"mirror\":66.3,\"coil\":74.8,\"conductor\":81.2},\"stats\":{\"runs\":81,\"bestWave\":41,\"bosses\":{\"twinGate\":14,\"warden\":9,\"hiveQueen\":6,\"eclipse\":5,\"loom\":3,\"mirror\":3,\"coil\":2,\"conductor\":1},\"ships\":{\"whisper\":22,\"wasp\":13,\"bulwark\":9,\"prism\":27,\"lancet\":7,\"moth\":5,\"anvil\":3,\"echo\":2,\"halo\":2}},\"missions\":{\"active\":[\"bossFlawless\",\"tanks10\",\"rare3\"],\"progress\":{\"bossFlawless\":0,\"tanks10\":0,\"rare3\":0},\"completed\":[\"abilities3\",\"wave5\",\"runs3\"]},\"dailyBests\":{\"2026-12-06\":12040,\"2026-12-07\":20110,\"2026-12-08\":31555}}"
+  },
+  "steps": [
+   {
+    "wait": 800
+   },
+   {
+    "expectScene": "Title"
+   },
+   {
+    "press": "H"
+   },
+   {
+    "waitForScene": "Hangar",
+    "timeout": 3000
+   },
+   {
+    "wait": 350
+   },
+   {
+    "expectScene": "Hangar"
+   },
+   {
+    "eval": "(() => { const s = window.game.scene.getScene('Hangar').save; return { ships: s.unlockedShips.slice().sort(), equipped: s.equippedShip, shards: s.shards, highScore: s.highScore, metEnemies: s.metEnemies.slice().sort(), metBosses: s.metBosses.slice().sort(), metModifiers: s.metModifiers.slice().sort(), killsWeaver: s.kills.weaver, killsBinary: s.kills.binary, bestConductor: s.bossBestTimes.conductor, statsEclipse: s.stats.bosses.eclipse, statsHalo: s.stats.ships.halo, statsAnvil: s.stats.ships.anvil }; })()",
+    "expect": {
+     "equals": {
+      "ships": [
+       "anvil",
+       "bulwark",
+       "echo",
+       "halo",
+       "lancet",
+       "moth",
+       "prism",
+       "wasp",
+       "whisper"
+      ],
+      "equipped": "anvil",
+      "shards": 1140,
+      "highScore": 61230,
+      "metEnemies": [
+       "bastion",
+       "binary",
+       "diver",
+       "elite",
+       "flinker",
+       "guardian",
+       "kamikaze",
+       "lancer",
+       "miner",
+       "sniper",
+       "splitling",
+       "splitter",
+       "tank",
+       "weaver"
+      ],
+      "metBosses": [
+       "coil",
+       "conductor",
+       "eclipse",
+       "hiveQueen",
+       "loom",
+       "mirror",
+       "twinGate",
+       "warden"
+      ],
+      "metModifiers": [
+       "ironRain",
+       "shardRush"
+      ],
+      "killsWeaver": 15,
+      "killsBinary": 28,
+      "bestConductor": 81.2,
+      "statsEclipse": 5,
+      "statsHalo": 2,
+      "statsAnvil": 3
+     }
+    }
+   },
+   {
+    "eval": "(() => { const h = window.game.scene.getScene('Hangar'); return [h.rows.map((r) => r.ship.id), h.rows.map((r) => r.status.text)]; })()",
+    "expect": {
+     "equals": [
+      [
+       "whisper",
+       "wasp",
+       "bulwark",
+       "prism",
+       "lancet",
+       "moth",
+       "anvil",
+       "echo",
+       "halo"
+      ],
+      [
+       "OWNED — TAP TO EQUIP",
+       "OWNED — TAP TO EQUIP",
+       "OWNED — TAP TO EQUIP",
+       "OWNED — TAP TO EQUIP",
+       "OWNED — TAP TO EQUIP",
+       "OWNED — TAP TO EQUIP",
+       "EQUIPPED",
+       "OWNED — TAP TO EQUIP",
+       "OWNED — TAP TO EQUIP"
+      ]
+     ]
+    }
+   },
+   {
+    "shot": "shots/m5-backup-hangar.png"
+   },
+   {
+    "press": "Escape"
+   },
+   {
+    "waitForScene": "Title",
+    "timeout": 3000
+   },
+   {
+    "wait": 350
+   },
+   {
+    "press": "Space"
+   },
+   {
+    "waitForScene": "ShipSelect",
+    "timeout": 3000
+   },
+   {
+    "wait": 350
+   },
+   {
+    "expectScene": "ShipSelect"
+   },
+   {
+    "eval": "(() => { const s = window.game.scene.getScene('ShipSelect'); return [s.cards.map((c) => c.ship.id), s.highlightIndex, s.save.equippedShip, s.unlocked.slice().sort(), s.cards.slice(4).map((c) => s.isLocked(c.ship)), s.cards.slice(4).map((c) => c.tag.text)]; })()",
+    "expect": {
+     "equals": [
+      [
+       "whisper",
+       "wasp",
+       "bulwark",
+       "prism",
+       "lancet",
+       "moth",
+       "anvil",
+       "echo",
+       "halo"
+      ],
+      6,
+      "anvil",
+      [
+       "anvil",
+       "bulwark",
+       "echo",
+       "halo",
+       "lancet",
+       "moth",
+       "prism",
+       "wasp",
+       "whisper"
+      ],
+      [
+       false,
+       false,
+       false,
+       false,
+       false
+      ],
+      [
+       "OWNED",
+       "OWNED",
+       "OWNED",
+       "OWNED",
+       "OWNED"
+      ]
+     ]
+    }
+   },
+   {
+    "shot": "shots/m5-backup-shipselect.png"
+   },
+   {
+    "press": "Escape"
+   },
+   {
+    "waitForScene": "Title",
+    "timeout": 3000
+   },
+   {
+    "wait": 350
+   },
+   {
+    "press": "C"
+   },
+   {
+    "waitForScene": "Codex",
+    "timeout": 3000
+   },
+   {
+    "wait": 350
+   },
+   {
+    "expectScene": "Codex"
+   },
+   {
+    "eval": "(() => { const c = window.game.scene.getScene('Codex'); return [c.entries.length, c.pages, c.entries.filter((e) => e.met).map((e) => e.id).sort()]; })()",
+    "expect": {
+     "equals": [
+      26,
+      5,
+      [
+       "bastion",
+       "binary",
+       "coil",
+       "conductor",
+       "diver",
+       "eclipse",
+       "elite",
+       "flinker",
+       "guardian",
+       "hiveQueen",
+       "ironRain",
+       "kamikaze",
+       "lancer",
+       "loom",
+       "miner",
+       "mirror",
+       "shardRush",
+       "sniper",
+       "splitling",
+       "splitter",
+       "tank",
+       "twinGate",
+       "warden",
+       "weaver"
+      ]
+     ]
+    }
+   },
+   {
+    "eval": "(() => { const c = window.game.scene.getScene('Codex'); c.setCursor(9); return [c.detailName.text, c.detailStat.text, c.detailKind.text, c.detailLine.text.length > 0]; })()",
+    "expect": {
+     "equals": [
+      "BINARY",
+      "DESTROYED ×28",
+      "— ENEMY —",
+      true
+     ]
+    }
+   },
+   {
+    "eval": "(() => { const c = window.game.scene.getScene('Codex'); c.setCursor(12); return [c.detailName.text, c.detailStat.text]; })()",
+    "expect": {
+     "equals": [
+      "WEAVER",
+      "DESTROYED ×15"
+     ]
+    }
+   },
+   {
+    "eval": "(() => { const c = window.game.scene.getScene('Codex'); c.setCursor(17); return [c.detailName.text, c.detailStat.text, c.detailKind.text]; })()",
+    "expect": {
+     "equals": [
+      "ECLIPSE",
+      "BEST 47s  ·  DOWNED ×5",
+      "— BOSS —"
+     ]
+    }
+   },
+   {
+    "eval": "(() => { const c = window.game.scene.getScene('Codex'); c.setCursor(21); return [c.detailName.text, c.detailStat.text]; })()",
+    "expect": {
+     "equals": [
+      "THE CONDUCTOR",
+      "BEST 1:21  ·  DOWNED ×1"
+     ]
+    }
+   },
+   {
+    "eval": "(() => { const c = window.game.scene.getScene('Codex'); c.setCursor(24); return [c.detailName.text, c.detailKind.text, c.detailStat.text]; })()",
+    "expect": {
+     "equals": [
+      "SHARD RUSH",
+      "— MODIFIER —",
+      ""
+     ]
+    }
+   },
+   {
+    "eval": "(() => { const c = window.game.scene.getScene('Codex'); c.setCursor(25); return [c.detailName.text, c.detailKind.text]; })()",
+    "expect": {
+     "equals": [
+      "IRON RAIN",
+      "— MODIFIER —"
+     ]
+    }
+   },
+   {
+    "shot": "shots/m5-backup-codex.png"
+   }
+  ]
+ },
+ {
+  "name": "M5 backup: corrupt main + good backup loads the backup",
+  "viewport": "small",
+  "query": "scene=Title",
+  "storage": {
+   "huebreaker.save.v2": "{{{ not json",
+   "huebreaker.save.backup": "{\"version\":3,\"shards\":1140,\"unlockedShips\":[\"whisper\",\"wasp\",\"bulwark\",\"prism\",\"lancet\",\"moth\",\"anvil\",\"echo\",\"halo\"],\"equippedShip\":\"anvil\",\"perm\":{\"hull\":2,\"precision\":3,\"magnetism\":2,\"scavenger\":1,\"coolant\":2},\"ownedCosmetics\":[\"color.neon\",\"trail.dot\",\"boom.burst\",\"color.amber\",\"color.void\",\"trail.plasma\",\"boom.supernova\"],\"equippedCosmetics\":{\"color\":\"color.void\",\"trail\":\"trail.plasma\",\"boom\":\"boom.supernova\"},\"settings\":{\"volume\":0.55,\"musicVolume\":0.35,\"shakeStrength\":40,\"colorblind\":true,\"reducedFlash\":true,\"vibration\":false},\"tutorialDone\":true,\"highScore\":61230,\"bestChain\":52,\"metEnemies\":[\"diver\",\"splitling\",\"sniper\",\"kamikaze\",\"tank\",\"splitter\",\"flinker\",\"guardian\",\"miner\",\"elite\",\"binary\",\"bastion\",\"lancer\",\"weaver\"],\"metBosses\":[\"twinGate\",\"warden\",\"hiveQueen\",\"eclipse\",\"loom\",\"mirror\",\"coil\",\"conductor\"],\"metModifiers\":[\"shardRush\",\"ironRain\"],\"kills\":{\"diver\":435,\"splitling\":96,\"sniper\":188,\"kamikaze\":143,\"tank\":123,\"splitter\":87,\"flinker\":74,\"guardian\":52,\"miner\":61,\"binary\":28,\"bastion\":17,\"lancer\":25,\"weaver\":15,\"elite\":36},\"bossBestTimes\":{\"twinGate\":38.4,\"warden\":51.2,\"hiveQueen\":63.9,\"eclipse\":47.5,\"loom\":58.1,\"mirror\":66.3,\"coil\":74.8,\"conductor\":81.2},\"stats\":{\"runs\":81,\"bestWave\":41,\"bosses\":{\"twinGate\":14,\"warden\":9,\"hiveQueen\":6,\"eclipse\":5,\"loom\":3,\"mirror\":3,\"coil\":2,\"conductor\":1},\"ships\":{\"whisper\":22,\"wasp\":13,\"bulwark\":9,\"prism\":27,\"lancet\":7,\"moth\":5,\"anvil\":3,\"echo\":2,\"halo\":2}},\"missions\":{\"active\":[\"bossFlawless\",\"tanks10\",\"rare3\"],\"progress\":{\"bossFlawless\":0,\"tanks10\":0,\"rare3\":0},\"completed\":[\"abilities3\",\"wave5\",\"runs3\"]},\"dailyBests\":{\"2026-12-06\":12040,\"2026-12-07\":20110,\"2026-12-08\":31555}}"
+  },
+  "steps": [
+   {
+    "wait": 800
+   },
+   {
+    "expectScene": "Title"
+   },
+   {
+    "press": "H"
+   },
+   {
+    "waitForScene": "Hangar",
+    "timeout": 3000
+   },
+   {
+    "wait": 350
+   },
+   {
+    "eval": "(() => { const s = window.game.scene.getScene('Hangar').save; return { ships: s.unlockedShips.slice().sort(), equipped: s.equippedShip, shards: s.shards, killsWeaver: s.kills.weaver, metBosses: s.metBosses.length, metEnemies: s.metEnemies.length }; })()",
+    "expect": {
+     "equals": {
+      "ships": [
+       "anvil",
+       "bulwark",
+       "echo",
+       "halo",
+       "lancet",
+       "moth",
+       "prism",
+       "wasp",
+       "whisper"
+      ],
+      "equipped": "anvil",
+      "shards": 1140,
+      "killsWeaver": 15,
+      "metBosses": 8,
+      "metEnemies": 14
+     }
+    }
+   },
+   {
+    "eval": "JSON.parse(localStorage.getItem('huebreaker.save.backup')).equippedShip",
+    "expect": {
+     "equals": "anvil"
+    }
+   }
+  ]
+ },
+ {
+  "name": "M5 backup: missing main + good backup loads the backup",
+  "viewport": "small",
+  "query": "scene=Title",
+  "storage": {
+   "huebreaker.save.backup": "{\"version\":3,\"shards\":1140,\"unlockedShips\":[\"whisper\",\"wasp\",\"bulwark\",\"prism\",\"lancet\",\"moth\",\"anvil\",\"echo\",\"halo\"],\"equippedShip\":\"anvil\",\"perm\":{\"hull\":2,\"precision\":3,\"magnetism\":2,\"scavenger\":1,\"coolant\":2},\"ownedCosmetics\":[\"color.neon\",\"trail.dot\",\"boom.burst\",\"color.amber\",\"color.void\",\"trail.plasma\",\"boom.supernova\"],\"equippedCosmetics\":{\"color\":\"color.void\",\"trail\":\"trail.plasma\",\"boom\":\"boom.supernova\"},\"settings\":{\"volume\":0.55,\"musicVolume\":0.35,\"shakeStrength\":40,\"colorblind\":true,\"reducedFlash\":true,\"vibration\":false},\"tutorialDone\":true,\"highScore\":61230,\"bestChain\":52,\"metEnemies\":[\"diver\",\"splitling\",\"sniper\",\"kamikaze\",\"tank\",\"splitter\",\"flinker\",\"guardian\",\"miner\",\"elite\",\"binary\",\"bastion\",\"lancer\",\"weaver\"],\"metBosses\":[\"twinGate\",\"warden\",\"hiveQueen\",\"eclipse\",\"loom\",\"mirror\",\"coil\",\"conductor\"],\"metModifiers\":[\"shardRush\",\"ironRain\"],\"kills\":{\"diver\":435,\"splitling\":96,\"sniper\":188,\"kamikaze\":143,\"tank\":123,\"splitter\":87,\"flinker\":74,\"guardian\":52,\"miner\":61,\"binary\":28,\"bastion\":17,\"lancer\":25,\"weaver\":15,\"elite\":36},\"bossBestTimes\":{\"twinGate\":38.4,\"warden\":51.2,\"hiveQueen\":63.9,\"eclipse\":47.5,\"loom\":58.1,\"mirror\":66.3,\"coil\":74.8,\"conductor\":81.2},\"stats\":{\"runs\":81,\"bestWave\":41,\"bosses\":{\"twinGate\":14,\"warden\":9,\"hiveQueen\":6,\"eclipse\":5,\"loom\":3,\"mirror\":3,\"coil\":2,\"conductor\":1},\"ships\":{\"whisper\":22,\"wasp\":13,\"bulwark\":9,\"prism\":27,\"lancet\":7,\"moth\":5,\"anvil\":3,\"echo\":2,\"halo\":2}},\"missions\":{\"active\":[\"bossFlawless\",\"tanks10\",\"rare3\"],\"progress\":{\"bossFlawless\":0,\"tanks10\":0,\"rare3\":0},\"completed\":[\"abilities3\",\"wave5\",\"runs3\"]},\"dailyBests\":{\"2026-12-06\":12040,\"2026-12-07\":20110,\"2026-12-08\":31555}}"
+  },
+  "steps": [
+   {
+    "wait": 800
+   },
+   {
+    "expectScene": "Title"
+   },
+   {
+    "press": "H"
+   },
+   {
+    "waitForScene": "Hangar",
+    "timeout": 3000
+   },
+   {
+    "wait": 350
+   },
+   {
+    "eval": "(() => { const s = window.game.scene.getScene('Hangar').save; return [s.unlockedShips.includes('halo'), s.equippedShip, s.kills.lancer]; })()",
+    "expect": {
+     "equals": [
+      true,
+      "anvil",
+      25
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "M5 backup: missing backup behaves as before — the stripped main loads as-is",
+  "viewport": "small",
+  "query": "scene=Title",
+  "storage": {
+   "huebreaker.save.v2": "{\"version\":3,\"shards\":1140,\"unlockedShips\":[\"whisper\",\"wasp\",\"bulwark\",\"prism\"],\"equippedShip\":\"whisper\",\"perm\":{\"hull\":2,\"precision\":3,\"magnetism\":2,\"scavenger\":1,\"coolant\":2},\"ownedCosmetics\":[\"color.neon\",\"trail.dot\",\"boom.burst\",\"color.amber\",\"color.void\",\"trail.plasma\",\"boom.supernova\"],\"equippedCosmetics\":{\"color\":\"color.void\",\"trail\":\"trail.plasma\",\"boom\":\"boom.supernova\"},\"settings\":{\"volume\":0.55,\"musicVolume\":0.35,\"shakeStrength\":40,\"colorblind\":true,\"reducedFlash\":true,\"vibration\":false},\"tutorialDone\":true,\"highScore\":61230,\"bestChain\":52,\"metEnemies\":[\"diver\",\"splitling\",\"sniper\",\"kamikaze\",\"tank\",\"splitter\",\"flinker\",\"guardian\",\"miner\",\"elite\"],\"stats\":{\"runs\":81,\"bestWave\":41,\"bosses\":{\"twinGate\":14,\"warden\":9,\"hiveQueen\":6},\"ships\":{\"whisper\":22,\"wasp\":13,\"bulwark\":9,\"prism\":27}},\"missions\":{\"active\":[\"bossFlawless\",\"tanks10\",\"rare3\"],\"progress\":{\"bossFlawless\":0,\"tanks10\":0,\"rare3\":0},\"completed\":[\"abilities3\",\"wave5\",\"runs3\"]},\"dailyBests\":{\"2026-12-06\":12040,\"2026-12-07\":20110,\"2026-12-08\":31555}}"
+  },
+  "steps": [
+   {
+    "wait": 800
+   },
+   {
+    "expectScene": "Title"
+   },
+   {
+    "press": "H"
+   },
+   {
+    "waitForScene": "Hangar",
+    "timeout": 3000
+   },
+   {
+    "wait": 350
+   },
+   {
+    "eval": "(() => { const s = window.game.scene.getScene('Hangar').save; return { ships: s.unlockedShips.slice().sort(), equipped: s.equippedShip, shards: s.shards, metEnemies: s.metEnemies.length, hasBinary: s.metEnemies.includes('binary'), killsWeaver: s.kills.weaver, metBosses: s.metBosses.length, statsHalo: s.stats.ships.halo, statsEclipse: s.stats.bosses.eclipse }; })()",
+    "expect": {
+     "equals": {
+      "ships": [
+       "bulwark",
+       "prism",
+       "wasp",
+       "whisper"
+      ],
+      "equipped": "whisper",
+      "shards": 1140,
+      "metEnemies": 10,
+      "hasBinary": false,
+      "killsWeaver": 0,
+      "metBosses": 0,
+      "statsHalo": 0,
+      "statsEclipse": 0
+     }
+    }
+   },
+   {
+    "eval": "localStorage.getItem('huebreaker.save.backup')",
+    "expect": {
+     "equals": null
+    }
+   }
+  ]
+ }
+]

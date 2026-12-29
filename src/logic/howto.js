@@ -15,11 +15,11 @@ export const HOWTO_RULES = [
   'CLEAR A FORMATION TO FACE THE NEXT WAVE',
   'AND PICK ONE OF THREE UPGRADE CARDS.',
   'COLLECT ◆ SHARDS AND SPEND THEM IN THE HANGAR.',
-  // v5-M9: the new hulls' abilities in two breaths (the section budget
-  // above the TUTORIAL button is tight by design — v5-M9 review added
-  // the second line for ECHO/HALO, which Task A had left out).
-  'NEW: LANCET OVERCHARGES · MOTH FLARES · ANVIL QUAKES.',
-  'ECHO REWINDS TIME · HALO HUE NOVA + ORBIT SHIELDS.',
+  // v6-M4d: ship abilities live in Ship Select; these two lines explain
+  // why mid-wave shard grabs matter (section budget above the TUTORIAL
+  // button is tight — exactly two lines, <=55 chars each).
+  "GRAB SHARDS MID-WAVE: EACH ONE CUTS 0.5S OFF YOUR",
+  "ABILITY'S RECHARGE. IT ALSO REFILLS EVERY WAVE.",
 ];
 
 /** Keyboard controls (non-touch devices). */
@@ -40,7 +40,7 @@ export const KEYBOARD_CONTROLS = [
 export const TOUCH_CONTROLS = [
   'DRAG LOWER SCREEN    MOVE',
   'HOLD                 AUTO-FIRE',
-  'TAP ◆                FLIP HUE',
+  'LIFT FINGER / TAP ◆  FLIP HUE',
   'TAP ✦                SHIP ABILITY',
   'TAP ❚❚               PAUSE',
   'CARD SCREEN          TAP A CARD TO PICK',

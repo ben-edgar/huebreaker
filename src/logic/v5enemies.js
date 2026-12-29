@@ -6,6 +6,7 @@
 // decide, so every rule is unit-testable in Node (tests/v5enemies.test.js).
 
 import { aimVelocity } from './roster.js';
+import { shipSpeedScale } from './shipMotion.js';
 
 // --- BINARY ------------------------------------------------------------------
 /** Rebuild window (ms): kill the partner within this long of a kill or the
@@ -117,10 +118,27 @@ export const WEAVER_BULLET_SPEED = 105;
 export const WEAVER_FIRST_SHOT_MS = 1000;
 /** Gap between curtains (ms), before the v5-M5 width scaling. */
 export const WEAVER_CURTAIN_MS = 2600;
-/** The guaranteed gap (px): the WIDEST ship body is the Bulwark at 44 px
- *  drawn (53 px physics body with its 1.2x hitbox) — 64 px clears every
- *  ship with room to steer. */
+/** Bullet-count / spacing floor (px): curtains space bullets at least
+ *  this far apart, so a phone still gets a readable curtain. The WIDEST
+ *  ship is ANVIL: 48 px drawn x 1.25 hitbox = 60 px physics body, so 64
+ *  px clears every ship. This sets the COUNT only — the gap itself is
+ *  WEAVER_GAP_PX below (v6-M3d). */
 export const WEAVER_MIN_GAP_PX = 64;
+/** v6-M3d: the guaranteed gap (px at the 540 px reference width), SEPARATE
+ *  from the bullet count/spacing floor above. 130 clears ANVIL's 60 px
+ *  hitbox plus a bullet width with room to steer; scaled by
+ *  shipSpeedScale so wide fields keep the same relative slack. */
+export const WEAVER_GAP_PX = 130;
+
+/**
+ * The Weaver's gap width (px) for a playfield of `width` px:
+ * WEAVER_GAP_PX x shipSpeedScale(width) (130 phone, ~182 wide).
+ * @param {number} width playfield width in px
+ * @returns {number} gap width in px
+ */
+export function weaverGapWidth(fieldWidth) {
+  return WEAVER_GAP_PX * shipSpeedScale(fieldWidth);
+}
 /** Sine-shape amplitude of the curtain (px): bullets ride a static sine
  *  curve across the field (the SHAPE is in y, so the horizontal gap is
  *  untouched at every distance). */
@@ -153,19 +171,21 @@ export function weaverBulletCount(fieldWidth, minGap = WEAVER_MIN_GAP_PX) {
 
 /**
  * The gap centre for one curtain (px, field-relative): a seeded draw that
- * keeps the whole gap (width minGap) inside the playable span. Pure —
- * tested; the scene draws it on the seeded enemy channel so ?seed=N holds.
+ * keeps the whole gap (width minGap, the scaled weaverGapWidth by
+ * default) inside the playable span. Pure — tested; the scene draws it
+ * on the seeded enemy channel so ?seed=N holds.
  * @param {number} fieldWidth px
  * @param {() => number} [rng=Math.random]
- * @param {number} [minGap=WEAVER_MIN_GAP_PX]
+ * @param {number} [minGap] gap width; defaults to weaverGapWidth(fieldWidth)
  * @returns {number} gap centre x (field-relative)
  */
-export function weaverGapCenter(fieldWidth, rng = Math.random,
-  minGap = WEAVER_MIN_GAP_PX) {
+export function weaverGapCenter(fieldWidth, rng = Math.random, minGap) {
   const w = Number.isFinite(fieldWidth) ? Math.max(0, fieldWidth) : 0;
-  const span = Math.max(0, w - 2 * WEAVER_EDGE_MARGIN - minGap);
+  const gap = Number.isFinite(minGap) && minGap > 0
+    ? minGap : weaverGapWidth(w);
+  const span = Math.max(0, w - 2 * WEAVER_EDGE_MARGIN - gap);
   const r = Number.isFinite(rng()) ? Math.min(Math.max(rng(), 0), 1) : 0;
-  return WEAVER_EDGE_MARGIN + minGap / 2 + r * span;
+  return WEAVER_EDGE_MARGIN + gap / 2 + r * span;
 }
 
 /**
@@ -173,9 +193,11 @@ export function weaverGapCenter(fieldWidth, rng = Math.random,
  * gap segment removed: bullets whose centre falls within minGap/2 of
  * `gapCenter` are skipped, so the OPENING is at least minGap wide and every
  * remaining neighbour pair keeps its full spacing (>= WEAVER_MIN_GAP_PX —
- * removing bullets only ever widens gaps). The sine SHAPE rides in y (see
- * weaverCurtainY), and the whole curtain sways in x by ONE shared phase
- * (weaverSwayX), so the gap guarantee holds at every firing distance.
+ * removing bullets only ever widens gaps). minGap is the GAP width only
+ * (default: the scaled weaverGapWidth); the bullet COUNT defaults to the
+ * WEAVER_MIN_GAP_PX spacing floor, unchanged. The sine SHAPE rides in y
+ * (see weaverCurtainY), and the whole curtain sways in x by ONE shared
+ * phase (weaverSwayX), so the gap guarantee holds at every firing distance.
  * Pure — tested (the ship-width guarantee lives in tests/v5enemies.test.js).
  * @param {{fieldWidth: number, gapCenter: number,
  *          count?: number, minGap?: number}} o
@@ -184,9 +206,9 @@ export function weaverGapCenter(fieldWidth, rng = Math.random,
 export function weaverCurtainXs(o) {
   const w = Number.isFinite(o.fieldWidth) ? Math.max(0, o.fieldWidth) : 0;
   const minGap = Number.isFinite(o.minGap) && o.minGap > 0
-    ? o.minGap : WEAVER_MIN_GAP_PX;
+    ? o.minGap : weaverGapWidth(w);
   const count = Number.isFinite(o.count)
-    ? Math.max(0, Math.floor(o.count)) : weaverBulletCount(w, minGap);
+    ? Math.max(0, Math.floor(o.count)) : weaverBulletCount(w, WEAVER_MIN_GAP_PX);
   const spacing = w / (count + 1);
   const gap = Number.isFinite(o.gapCenter) ? o.gapCenter : w / 2;
   const xs = [];

@@ -207,6 +207,55 @@ test('framed parent NOT smaller in both axes keeps the frame\'s own offsets', ()
   assert.deepEqual(r, { width: 390, height: 844, top: 0, left: 0 });
 });
 
+// --- v6-M7(e): framed parent with the frame below a header bar ---------------
+// The parent's visual-viewport offsets are DOCUMENT coordinates, so a
+// frame whose document top is 56 px (below a header) must have 56 px
+// subtracted: the visible slice at parent document y=120 is 64 px into
+// the frame's own document, not 120 px. frameRect is the frame element's
+// top/left in PARENT DOCUMENT coordinates (the caller converts the
+// viewport-relative getBoundingClientRect() by the parent's scroll).
+
+test('framed parent that wins: frame at document top 0 keeps parent offsets', () => {
+  const win = { innerWidth: 1200, innerHeight: 900 };
+  const vv = { width: 1200, height: 900, offsetTop: 0, offsetLeft: 0 };
+  const parent = {
+    innerWidth: 1200, innerHeight: 900,
+    visualViewport: { width: 800, height: 600, offsetTop: 120, offsetLeft: 200 },
+  };
+  const r = visibleViewport(win, vv, parent, { top: 0, left: 0 });
+  assert.deepEqual(r, { width: 800, height: 600, top: 120, left: 200 });
+});
+
+test('framed parent that wins: frame at document top 56 sits one header higher', () => {
+  const win = { innerWidth: 1200, innerHeight: 900 };
+  const vv = { width: 1200, height: 900, offsetTop: 0, offsetLeft: 0 };
+  const parent = {
+    innerWidth: 1200, innerHeight: 900,
+    visualViewport: { width: 800, height: 600, offsetTop: 120, offsetLeft: 200 },
+  };
+  const r = visibleViewport(win, vv, parent, { top: 56, left: 10 });
+  assert.deepEqual(r, { width: 800, height: 600, top: 64, left: 190 });
+});
+
+test('framed parent that wins: hostile frame rect is treated as absent', () => {
+  const win = { innerWidth: 1200, innerHeight: 900 };
+  const vv = { width: 1200, height: 900, offsetTop: 0, offsetLeft: 0 };
+  const parent = {
+    innerWidth: 1200, innerHeight: 900,
+    visualViewport: { width: 800, height: 600, offsetTop: 120, offsetLeft: 200 },
+  };
+  assert.deepEqual(visibleViewport(win, vv, parent, { top: NaN, left: -5 }),
+    { width: 800, height: 600, top: 120, left: 200 });
+  const hostileFrame = {};
+  Object.defineProperty(hostileFrame, 'top', {
+    get() { throw new Error('SecurityError'); }, configurable: true,
+  });
+  assert.deepEqual(visibleViewport(win, vv, parent, hostileFrame),
+    { width: 800, height: 600, top: 120, left: 200 });
+  // Frame top beyond the parent offset clamps at 0, never negative.
+  assert.deepEqual(visibleViewport(win, vv, parent, { top: 999, left: 0 }).top, 0);
+});
+
 test('cross-origin parent (property read throws) falls back quietly', () => {
   const win = { innerWidth: 390, innerHeight: 844 };
   const vv = { width: 390, height: 700, offsetTop: 10, offsetLeft: 5 };

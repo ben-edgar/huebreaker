@@ -32,6 +32,7 @@ import { deriveEffects } from '../../logic/runEffects.js';
 import { deriveFlipEffects } from '../../logic/flipUpgrades.js';
 import { initFlipRewards } from './flipRewards.js';
 import { playfieldOf } from '../../ui/viewport.js';
+import { applyShardRecharge } from './ability.js';
 import { createPlayerFx } from './fx.js';
 import { browserStorage } from './storage.js';
 
@@ -88,6 +89,10 @@ export function initRunState(scene) {
   /** v4-M4: one-shot flag — a USED ability is charging, so the ready
    *  pulse + chime may fire when it turns ready again (never at run start). */
   scene.abilityChargeArmed = false;
+  /** v6-M4b: recent shard-recharge ring ticks [{at, expiresAt, progress}]. */
+  scene.abilityShardTicks = [];
+  /** v6-M4b e2e seam: how many direct pickups have recharged the ability. */
+  scene.abilityShardRecharges = 0;
   /** Scene time Bulwark's Aegis Wall invulnerability ends (pause-shifted). */
   scene.aegisWallUntil = 0;
   // --- v5-M9 new-ship ability state --------------------------------
@@ -222,6 +227,7 @@ export function initRunState(scene) {
   // makes a later double-count impossible (GameOver can never fire after a
   // quit), and the flag guards the quit path itself.
   scene.runBanked = false;
+  scene.quitRetryPending = false; // a lock-rejected quit retry is pending
   // Physics is frozen by up to three independent holders; the world only
   // runs again when the LAST holder lets go (see syncPhysicsPause), so
   // e.g. resuming the user pause must not stomp the wave-card freeze.
@@ -423,7 +429,10 @@ export function installRunState(scene, data) {
 export function setupWorld(scene, rngs, runSave) {
   scene.shardsEarned = 0;
   scene.shardPickups = new ShardPickups(scene, {
-    onCollect: () => {
+    onCollect: (rec) => {
+      // v6-M4b: a direct pickup shaves 0.5s off the ability cooldown;
+      // swept / Hue Nova shards (rec.sweeping) are excluded inside.
+      applyShardRecharge(scene, rec);
       scene.updateShardHud();
       scene.pulseShardHud();
     },

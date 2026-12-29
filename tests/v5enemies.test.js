@@ -13,8 +13,9 @@ import {
   LANCER_TELEGRAPH_MS, LANCER_CRUISE_SPEED, LANCER_CHARGE_MUL,
   LANCER_CHARGE_SPEED, lancerTelegraphPhase, lancerChargeVelocity,
   lancerDelayMs, LANCER_DELAY_MIN, LANCER_DELAY_JITTER,
-  WEAVER_BULLET_SPEED, WEAVER_MIN_GAP_PX, WEAVER_EDGE_MARGIN,
-  weaverBulletCount, weaverGapCenter, weaverCurtainXs, weaverCurtainY,
+  WEAVER_BULLET_SPEED, WEAVER_MIN_GAP_PX, WEAVER_GAP_PX, WEAVER_EDGE_MARGIN,
+  weaverGapWidth, weaverBulletCount, weaverGapCenter, weaverCurtainXs,
+  weaverCurtainY,
   weaverSwayX, WEAVER_SINE_AMP_Y, WEAVER_SWAY_AMP,
 } from '../src/logic/v5enemies.js';
 import { SHIP_DRAW } from '../src/entities/shipTextures.js';
@@ -144,17 +145,23 @@ test('weaver: the DESIGN v5-M7 numbers (2 hp, slow curtains, wave 14)', () => {
 
 test('weaver: the gap always fits the WIDEST ship, at every field width', () => {
   // The contract: the gap is at least the ship's width at every firing
-  // distance. The widest ship is the Bulwark: 44 px drawn, and its 1.2x
-  // hitbox makes its PHYSICS body ~53 px — the gap must clear that.
+  // distance. The widest ship is ANVIL: 48 px drawn, and its 1.25x
+  // hitbox makes its PHYSICS body 60 px (the Bulwark is 53 px) — the
+  // gap must clear the ANVIL body. v6-M3d: the gap (WEAVER_GAP_PX,
+  // scaled) is separate from the bullet-count floor (WEAVER_MIN_GAP_PX).
   const widestDraw = Math.max(...Object.values(SHIP_DRAW).map((d) => d.width));
   const widestBody = Math.max(...SHIPS.map((s) => Math.round(
     SHIP_DRAW[s.id].width * s.hitboxScale)));
+  assert.equal(widestBody, 60);
   assert.ok(WEAVER_MIN_GAP_PX >= widestBody,
-    `gap ${WEAVER_MIN_GAP_PX} must fit the ${widestBody}px bulwark body`);
+    `spacing floor ${WEAVER_MIN_GAP_PX} must fit the ${widestBody}px anvil body`);
   assert.ok(WEAVER_MIN_GAP_PX >= widestDraw);
+  assert.ok(WEAVER_GAP_PX >= widestBody + 14,
+    `gap ${WEAVER_GAP_PX} must fit the hitbox plus a bullet width`);
   // Every playfield width from a sliver to an ultrawide: the curtain's
   // spacing AND its opening both stay >= the guarantee.
   for (const width of [320, 390, 540, 768, 1024, 1440, 2560]) {
+    const gap = weaverGapWidth(width);
     const count = weaverBulletCount(width);
     assert.ok(count >= 4 && count <= 12, `width ${width}: ${count} bullets`);
     const spacing = width / (count + 1);
@@ -162,13 +169,13 @@ test('weaver: the gap always fits the WIDEST ship, at every field width', () => 
       `width ${width}: spacing ${spacing.toFixed(1)} < ${WEAVER_MIN_GAP_PX}`);
     // Sweep gap centres across the whole field: the opening and every
     // surviving neighbour pair stay >= the ship width.
-    for (let g = WEAVER_EDGE_MARGIN + WEAVER_MIN_GAP_PX / 2;
-      g <= width - WEAVER_EDGE_MARGIN - WEAVER_MIN_GAP_PX / 2;
+    for (let g = WEAVER_EDGE_MARGIN + gap / 2;
+      g <= width - WEAVER_EDGE_MARGIN - gap / 2;
       g += 7) {
-      const xs = weaverCurtainXs({ fieldWidth: width, gapCenter: g });
+      const xs = weaverCurtainXs({ fieldWidth: width, gapCenter: g, minGap: gap });
       // The opening: no bullet inside the gap segment...
       for (const x of xs) {
-        assert.ok(Math.abs(x - g) >= WEAVER_MIN_GAP_PX / 2,
+        assert.ok(Math.abs(x - g) >= gap / 2 - 1e-9,
           `width ${width} gap ${g}: bullet at ${x} inside the gap`);
       }
       // ...and neighbours never crowd tighter than the spacing.
@@ -207,11 +214,12 @@ test('weaver: the sine shape and the shared sway never close the gap', () => {
 
 test('weaver: the gap centre is a seeded draw inside the playable span', () => {
   for (const width of [390, 540, 1440]) {
+    const gap = weaverGapWidth(width);
     const rng = makeRng(width);
     for (let i = 0; i < 500; i++) {
       const g = weaverGapCenter(width, rng);
-      assert.ok(g >= WEAVER_EDGE_MARGIN + WEAVER_MIN_GAP_PX / 2 - 1e-9
-        && g <= width - WEAVER_EDGE_MARGIN - WEAVER_MIN_GAP_PX / 2 + 1e-9,
+      assert.ok(g >= WEAVER_EDGE_MARGIN + gap / 2 - 1e-9
+        && g <= width - WEAVER_EDGE_MARGIN - gap / 2 + 1e-9,
         `width ${width}: gap ${g} outside the span`);
     }
     // Deterministic per stream.

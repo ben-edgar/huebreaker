@@ -39,7 +39,9 @@ import {
 } from './game/fx.js';
 import {
   onBulletHitEnemy, debugHitType, debugKillN, debugWrongHueTouch, tryNovaFlip,
+  rescueStuckEnemy,
 } from './game/combat.js';
+import { stuckStep } from '../logic/stuck.js';
 import { noteBulletMiss } from './game/chain.js';
 import { onBulletHitMine, onMineHitPlayer } from './game/mines.js';
 import {
@@ -59,7 +61,7 @@ import { updateDrone } from './game/drone.js';
 import { tickCallouts } from './game/callouts.js';
 import { maybeStartDive } from './game/dive.js';
 import { updateReadability } from './game/readability.js';
-import { pauseGame, resumeFromPause, layoutPauseOverlay, wireAutoPause } from './game/pause.js';
+import { pauseGame, resumeFromPause, quitToHangar, layoutPauseOverlay, wireAutoPause } from './game/pause.js';
 import { wireSceneInput } from './game/input.js';
 import {
   updateAbilityHud, maybeAutoUseAbility, debugAbilityRecharge,
@@ -102,6 +104,8 @@ export default class Game extends Phaser.Scene {
     /** The 'YYYY-MM-DD' key this run banks its daily record under. */
     this.dailyDateKey = dailyKey();
     this.score = 0;
+    /** v6-M1 safety-net rescues this run (hp<=0 enemies rescued via the kill path). */
+    this.stuckRescues = 0;
 
     // Gameplay randomness: ?seed=N installs deterministic generator
     // channels (src/scenes/game/setup.js installRngChannels).
@@ -336,6 +340,11 @@ export default class Game extends Phaser.Scene {
     resumeFromPause(this);
   }
 
+  /** Quit to the Hangar, banking the run once the change is accepted. */
+  quitToHangar() {
+    quitToHangar(this);
+  }
+
   /**
    * M9/v3-M11: the ONE door to camera shake. The save's shakeStrength
    * (0..100%, Reduced-Flashing-clamped to ≤30% at run start) scales EVERY
@@ -526,7 +535,7 @@ export default class Game extends Phaser.Scene {
         maybeAutoUseAbility(this, time, divers);
       } else {
         const before = this.player.hue;
-        this.player.update(time, this.bullets);
+        this.player.update(time, delta, this.bullets);
         if (this.player.hue !== before) {
           this.noteHueFlip(time);
         }
@@ -564,6 +573,17 @@ export default class Game extends Phaser.Scene {
       this.shieldRegenAt = time + this.runEffects.shieldRegenMs;
     }
     this.enemies.update(time, this.player.dead ? null : this.player.sprite);
+    // v6-M1 safety net: an hp<=0 enemy outside its rebuild window for
+    // >2 s of unpaused game time (this early-return freezes the clock
+    // while paused) is rescued through the normal kill path. Snapshot:
+    // the rescue destroys sprites during iteration.
+    if (this.enemies.group) {
+      for (const enemy of [...this.enemies.group.getChildren()]) {
+        if (stuckStep(enemy, Math.min(64, Math.max(0, delta)))) {
+          rescueStuckEnemy(this, enemy);
+        }
+      }
+    }
     // v5-M9 Echo: one rewind position sample per live frame (no-op for
     // every other hull — the ring is empty and the ability never reads it).
     recordRewindSample(this, time);

@@ -11,7 +11,8 @@ import {
   LANCER_CHARGE_SPEED, LANCER_TELEGRAPH_MS, lancerChargeVelocity,
   WEAVER_BULLET_SPEED, WEAVER_CURTAIN_MS, WEAVER_MIN_GAP_PX,
   WEAVER_SWAY_AMP, WEAVER_SWAY_PERIOD_MS,
-  weaverBulletCount, weaverGapCenter, weaverCurtainXs, weaverCurtainY,
+  weaverBulletCount, weaverGapCenter, weaverGapWidth, weaverCurtainXs,
+  weaverCurtainY,
 } from '../../logic/v5enemies.js';
 import { totalStackLevels } from '../../logic/upgrades.js';
 import { playSfxInScene } from '../../audio/Sfx.js';
@@ -27,6 +28,7 @@ import {
   RETURN_SPEED, TANK_SWING_FACTOR,
 } from './constants.js';
 import { clamp } from '../../logic/layout.js';
+import { settleToFormation } from './settle.js';
 
 /**
  * Break one settled enemy off the formation: it dives at playerX along a
@@ -158,8 +160,9 @@ export function beginLancerCharge(mgr, enemy, player) {
  * playfield on a static sine shape (weaverCurtainY — the shape rides in y,
  * so the horizontal gap is untouched), swaying sideways on ONE shared phase
  * (weaverSwayX is applied by EnemyBullets as a per-curtain uniform offset).
- * The gap is >= WEAVER_MIN_GAP_PX at every firing distance (pure guarantee
- * in src/logic/v5enemies.js, unit-tested against the ship width). The gap
+ * The gap is >= the scaled weaverGapWidth (v6-M3d, separate from the
+ * bullet-count floor) at every firing distance (pure guarantee in
+ * src/logic/v5enemies.js, unit-tested against the ship width). The gap
  * centre is a seeded draw on the enemy channel, so ?seed=N pins it.
  * @param {import('../Enemies.js').default} mgr the Enemies manager
  * @param {object} enemy the weaver
@@ -168,11 +171,13 @@ export function beginLancerCharge(mgr, enemy, player) {
  */
 export function fireWeaverCurtain(mgr, enemy, timeMs) {
   const field = playfieldOf(mgr.scene);
-  const gapCenter = weaverGapCenter(field.width, mgr.rng, WEAVER_MIN_GAP_PX);
+  const gapWidth = weaverGapWidth(field.width);
+  const gapCenter = weaverGapCenter(field.width, mgr.rng, gapWidth);
   const xs = weaverCurtainXs({
     fieldWidth: field.width,
     gapCenter,
     count: weaverBulletCount(field.width, WEAVER_MIN_GAP_PX),
+    minGap: gapWidth,
   });
   let fired = 0;
   for (const x of xs) {
@@ -316,14 +321,13 @@ export function beginReturn(mgr, enemy) {
     duration: Math.max(600, (dist / RETURN_SPEED) * 1000),
     ease: 'Sine.easeInOut',
     onComplete: () => {
-      if (enemy.active) {
-        enemy.state = 'formation';
-        // Restart the sway ramp from zero so rejoining glides in.
-        enemy.settleTimeMs = mgr.scene.time.now;
-        enemy.swayT = 0;
+      // v6-M1: through the shared guard (a downed orb must not settle
+      // over 'down'); sway-ramp reset lives in the helper.
+      if (settleToFormation(enemy, mgr.scene.time.now)
+        && enemy.behavior === 'kamikaze') {
         // A kamikaze attacks once: after its dive it parks in the row as
         // a still target instead of re-launching forever.
-        if (enemy.behavior === 'kamikaze') enemy.kamiDelayMs = null;
+        enemy.kamiDelayMs = null;
       }
     },
   });

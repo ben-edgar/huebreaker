@@ -26,6 +26,13 @@ export const TUTORIAL_TIME_SCALE = 0.4;
 export const MOVE_GATE_PX = 30;
 
 /**
+ * v6-M2: the HUE hint must stay on screen this long before a flip can
+ * complete it — a first drag completes hints 1–2 and its lift flips, so
+ * without this the player never sees hint 3. Scene time, ms.
+ */
+export const HUE_HINT_MIN_DISPLAY_MS = 1000;
+
+/**
  * The ability hint's second line (DESIGN v4-M3): explains the readiness
  * ring on the HUD readout / touch button.
  */
@@ -124,14 +131,28 @@ export function createTutorialState() {
     hueAtHint: null,
     /** abilityUses when the ABILITY hint was armed (v4-M3's origin). */
     abilityUsesAtHint: 0,
+    /** Scene time the current hint was armed (v6-M2 min-display gate). */
+    hintShownAt: null,
   };
 }
 
-function arm(state, obs) {
+/**
+ * The HUE hint's text per device (v6-M2): touch gets the lift wording
+ * (≤40 chars), keyboard keeps the X wording. Resolved at paint time like
+ * the ability hint, via this function.
+ * @param {boolean} touch
+ * @returns {string}
+ */
+export function hueHintText(touch) {
+  return touch ? 'MATCH THE HUE! LIFT TO FLIP' : 'MATCH THE HUE! X / TAP THE HUE CHIP';
+}
+
+function arm(state, obs, now) {
   state.originX = obs.x;
   state.shotsAtHint = obs.shotsFired;
   state.hueAtHint = obs.hue;
   state.abilityUsesAtHint = obs.abilityUses ?? 0;
+  state.hintShownAt = typeof now === 'number' ? now : null;
 }
 
 /**
@@ -139,12 +160,12 @@ function arm(state, obs) {
  * @param {object} state createTutorialState()'s object
  * @param {{x: number, shotsFired: number, hue: number}} obs
  */
-export function beginTutorial(state, obs) {
+export function beginTutorial(state, obs, now) {
   state.active = true;
   state.done = false;
   state.skipped = false;
   state.hintIndex = 0;
-  arm(state, obs);
+  arm(state, obs, now);
 }
 
 /**
@@ -153,7 +174,7 @@ export function beginTutorial(state, obs) {
  * @param {{x: number, shotsFired: number, hue: number}} obs
  * @returns {boolean}
  */
-export function tutorialGateMet(state, obs) {
+export function tutorialGateMet(state, obs, now) {
   if (!state.active) return false;
   const hint = TUTORIAL_HINTS[state.hintIndex];
   if (!hint) return false;
@@ -167,7 +188,12 @@ export function tutorialGateMet(state, obs) {
     // v4-M3: completes the FIRST use of the ability during the tutorial.
     return (obs.abilityUses ?? 0) > state.abilityUsesAtHint;
   }
-  return obs.hue !== state.hueAtHint;
+  // HUE: a flip only completes it once the hint has been on screen for
+  // HUE_HINT_MIN_DISPLAY_MS (v6-M2). With no clock supplied the legacy
+  // behaviour (flip = complete) is kept for pure-logic callers.
+  if (obs.hue === state.hueAtHint) return false;
+  if (typeof now !== 'number' || state.hintShownAt === null) return true;
+  return now - state.hintShownAt >= HUE_HINT_MIN_DISPLAY_MS;
 }
 
 /**
@@ -178,15 +204,15 @@ export function tutorialGateMet(state, obs) {
  * @returns {?number} the new hintIndex, or null when nothing advanced
  *   (a finish returns null with state.active false and state.done true)
  */
-export function tutorialAdvance(state, obs) {
-  if (!tutorialGateMet(state, obs)) return null;
+export function tutorialAdvance(state, obs, now) {
+  if (!tutorialGateMet(state, obs, now)) return null;
   state.hintIndex += 1;
   if (state.hintIndex >= TUTORIAL_HINTS.length) {
     state.active = false;
     state.done = true;
     return null;
   }
-  arm(state, obs);
+  arm(state, obs, now);
   return state.hintIndex;
 }
 

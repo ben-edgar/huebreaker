@@ -5,7 +5,7 @@ import { canDamage } from '../../logic/hues.js';
 import { flipHue, HUE_CYAN } from '../../logic/hues.js';
 import { effectiveStats } from '../../logic/enemyTypes.js';
 import { mergeDropMods } from '../../logic/shards.js';
-import { rollDrop } from '../../logic/economy.js';
+import { dropAmount } from '../../logic/economy.js';
 import { modifierEffects } from '../../logic/modifiers.js';
 import { spawnScorePopup, squashEnemy, killPunch } from './fx.js';
 import {
@@ -315,13 +315,13 @@ export function damageEnemy(scene, enemy, dmg = 1, crit = false) {
   // run + permanent Scavenger/Wealth mods merged in — and the chain's
   // +1%/chain drop bonus (cap +20%) merged into the SAME mods object, so
   // the roll stays ONE draw and ?seed= stays honest. Singularity (v3 M3)
-  // skips the roll: EVERY enemy drops. Midas Touch multiplies the value.
+  // guarantees EVERY enemy drops, at its normal value (dropAmount —
+  // no rng draw). Midas Touch multiplies the value.
   // Elites (v3 M5) roll with dropChance ×1.5 (cap 1) and shardValue +2.
   const mods = mergeDropMods(eff, scene.permDropMods);
   mods.dropBonus += chainDropBonus(scene);
-  const amount = eff.dropAll
-    ? 1
-    : rollDrop(dropType, scene.dropRng, { ...mods, elite: wasElite });
+  const amount = dropAmount(dropType, scene.dropRng,
+    { ...mods, elite: wasElite }, { dropAll: eff.dropAll });
   // v3-M8 wave modifiers: Shard Rush drops ×2, Iron Rain ×1.5 (the wave's
   // modifier scales the haul of every kill while it stands).
   const waveDropMul = modifierEffects(scene.waveModifier)?.dropMul ?? 1;
@@ -360,6 +360,37 @@ export function damageEnemy(scene, enemy, dmg = 1, crit = false) {
 }
 
 /**
+ * v6-M1 safety net: an active enemy at hp <= 0 that is NOT inside its
+ * normal rebuild window ('down') and has sat there too long (the Game
+ * loop's stuck clock, src/logic/stuck.js) goes through the NORMAL kill
+ * path — score, drops, chain, runStats and pair links all behave like a
+ * real shot. Restoring hp to 1 and clearing the armored / rebuild
+ * preconditions makes damageEnemy's lethal hit take the plain kill
+ * branch (a paired BINARY whose partner is 'down' still pays the pair
+ * clear via creditDownedPartner); only a real destruction counts.
+ * @param {import('../Game.js').default} scene
+ * @param {object} enemy
+ * @returns {boolean} true when the enemy was destroyed by the rescue
+ */
+export function rescueStuckEnemy(scene, enemy) {
+  if (!enemy || !enemy.active || enemy.hp > 0 || enemy.state === 'down') {
+    return false;
+  }
+  // A living guardian's linked ally is invulnerable by design — do not
+  // mutate it; the guardian itself is a separate enemy and gets rescued
+  // on its own clock if it is the stuck one.
+  if (isGuardianShielded(enemy)) return false;
+  enemy.hp = 1;
+  if (enemy.type === 'binary') enemy.rebuilt = true; // must not go DOWN again
+  if (enemy.shield !== undefined) enemy.shield = 0;
+  if (enemy.shell !== undefined) enemy.shell = 0;
+  damageEnemy(scene, enemy, 1);
+  if (enemy.active) return false;
+  scene.stuckRescues = (scene.stuckRescues ?? 0) + 1;
+  return true;
+}
+
+/**
  * v5-M7 review fix: the BINARY pair-clear pays the downed partner as the
  * second kill of the pair — its own kill-credit (runStats, chain step,
  * drop roll on the SAME seeded channel, points + popup), then the kill
@@ -389,9 +420,8 @@ function creditDownedPartner(scene, p) {
   const eff = scene.runEffects;
   const mods = mergeDropMods(eff, scene.permDropMods);
   mods.dropBonus += chainDropBonus(scene);
-  const amount = eff.dropAll
-    ? 1
-    : rollDrop(p.type, scene.dropRng, { ...mods, elite: p.elite === true });
+  const amount = dropAmount(p.type, scene.dropRng,
+    { ...mods, elite: p.elite === true }, { dropAll: eff.dropAll });
   const waveDropMul = modifierEffects(scene.waveModifier)?.dropMul ?? 1;
   if (amount > 0) {
     scene.shardPickups.spawn(

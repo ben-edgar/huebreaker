@@ -1,0 +1,56 @@
+[
+  {
+    "name": "v6-M3c: the Warden's drawn lane equals the REAL opening (phone) — fair gap of 170 x shipSpeedScale between bullet centres, centre clamped inside both ends",
+    "viewport": "phone",
+    "query": "scene=Game&wave=10&seed=3&god=1&tutorial=0",
+    "steps": [
+      {
+        "name": "the fight begins; freeze the ship",
+        "waitFor": "(() => { const g = window.game.scene.getScene('Game'); if (g.boss && g.boss.state === 'fighting') { g.invulnUntil = g.time.now + 600000; return true; } return false; })()",
+        "timeout": 10000
+      },
+      {
+        "name": "a sweep telegraph lane is up (not yet fired)",
+        "waitFor": "(() => { const b = window.game.scene.getScene('Game').boss; return b && b.sweepLanes.some((l) => !l.fired); })()",
+        "timeout": 15000
+      },
+      {
+        "name": "the lane matches the fair-gap math for its volley: clamped centre, actual bullet span, width >= 170 x shipSpeedScale",
+        "eval": "(() => { const g = window.game.scene.getScene('Game'); const b = g.boss; const lane = b.sweepLanes.find((l) => !l.fired); const f = g.playfield; const s = b.def.attacks.sweep; const x0 = f.x + 26; const x1 = f.right - 26; const scale = Math.min(1.4, Math.sqrt(f.width / 540)); const half = 85 * scale; const legs = s.volleysPerSweep / 2; const pos = ((lane.volleyIndex % (2 * legs)) + 2 * legs) % (2 * legs); const t = pos < legs ? pos / legs : 1 - (pos - legs) / legs; const raw = x0 + t * (x1 - x0); const c = Math.min(Math.max(raw, x0 + half), x1 - half); const xs = []; const step = Math.max(8, Math.floor(s.spacing)); for (let x = x0; x <= x1 + 0.001; x += step) { if (Math.abs(x - c) >= half) xs.push(x); } let left = x0, right = x1; for (const x of xs) { if (x <= c) left = x; else { right = x; break; } } const bulletsInside = xs.filter((x) => x > left + 1e-6 && x < right - 1e-6); return [Math.abs(lane.center - c) < 1e-6, Math.abs(lane.left - left) < 1e-6 && Math.abs(lane.right - right) < 1e-6, Math.abs(lane.width - (right - left)) < 1e-6, lane.width >= 170 * scale - 1e-9, lane.width <= 2 * half + s.spacing + 1e-6, bulletsInside.length === 0, s.volleysPerSweep === 8, s.gapHalfWidth === undefined]; })()",
+        "expect": {
+          "equals": [true, true, true, true, true, true, true, true]
+        }
+      },
+      {
+        "shot": "shots/e2e-m3-gaps-warden-lane-phone.png"
+      }
+    ]
+  },
+  {
+    "name": "v6-M3c: the Warden's fired wall respects the lane (desktop) — no bullet inside the open span, bracketing bullets define the opening",
+    "viewport": "desktop",
+    "query": "scene=Game&wave=10&seed=3&god=1&tutorial=0",
+    "steps": [
+      {
+        "name": "the fight begins; freeze the ship",
+        "waitFor": "(() => { const g = window.game.scene.getScene('Game'); if (g.boss && g.boss.state === 'fighting') { g.invulnUntil = g.time.now + 600000; return true; } return false; })()",
+        "timeout": 10000
+      },
+      {
+        "name": "a wall has fired and its lane is tracking",
+        "waitFor": "(() => { const l = window.game.scene.getScene('Game').boss.sweepLanes[0]; return l && l.fired === true && l.spawnY !== null; })()",
+        "timeout": 15000
+      },
+      {
+        "name": "the fired bullets leave the lane's opening empty and bracket it",
+        "eval": "(() => { const g = window.game.scene.getScene('Game'); const lane = g.boss.sweepLanes[0]; const near = g.enemyBullets.group.getChildren().filter((bl) => bl.active && bl.body && Math.abs(bl.body.velocity.x) < 1e-6 && bl.body.velocity.y > 0 && bl.y >= lane.spawnY - 4 && bl.y <= lane.spawnY + 110); const inside = near.filter((bl) => bl.x > lane.left + 1e-6 && bl.x < lane.right - 1e-6); const leftEdge = near.some((bl) => Math.abs(bl.x - lane.left) < 1e-6); const rightEdge = near.some((bl) => Math.abs(bl.x - lane.right) < 1e-6); const scale = Math.min(1.4, Math.sqrt(g.playfield.width / 540)); return [near.length >= 5, inside.length === 0, leftEdge || Math.abs(lane.left - (g.playfield.x + 26)) < 1e-6, rightEdge, lane.width >= 170 * scale - 1e-9]; })()",
+        "expect": {
+          "equals": [true, true, true, true, true]
+        }
+      },
+      {
+        "shot": "shots/e2e-m3-gaps-warden-wall-desktop.png"
+      }
+    ]
+  }
+]

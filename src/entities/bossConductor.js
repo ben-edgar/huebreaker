@@ -18,9 +18,11 @@ import { playSfxInScene } from '../audio/Sfx.js';
 import { getBarBeat } from '../audio/Music.js';
 import { explodeCapped } from '../logic/particleCap.js';
 import {
-  sweepGapCenter, sweepWallXs, radialAngles, radialOffsetDeg,
+  radialAngles, radialOffsetDeg,
   volleyOffsetDeg, offsetAimVelocities, partHpFor,
+  CONDUCTOR_WALLS_PER_CROSSING,
 } from '../logic/bosses.js';
+import { gapWallForVolley } from '../logic/gaps.js';
 import {
   CONDUCTOR_STEPS_PER_BAR, CONDUCTOR_HUE_TELL_MS,
   conductorShieldHue, conductorHueStepForBar, conductorGridFromSteps,
@@ -385,11 +387,18 @@ export function runConductorAttacks(boss, time, player) {
     // open in (the SAME deterministic index fireConductorCurtain will
     // consume), so the safe spot is visible a whole beat out.
     if (nextPattern === 'curtain') {
+      // The SAME shared builder fireConductorCurtain consumes, so the
+      // tell lane matches the real opening (v6-M3d).
       const fld = playfieldOf(boss.scene);
+      const wall = gapWallForVolley({
+        volleyIndex: boss.conductorWallIndex,
+        x0: fld.x + 26, x1: fld.right - 26,
+        spacing: a.curtain.spacing,
+        volleysPerSweep: CONDUCTOR_WALLS_PER_CROSSING,
+        width: fld.width,
+      });
       boss.conductorGapTell = {
-        x: sweepGapCenter(boss.conductorWallIndex,
-          fld.x + 26, fld.right - 26, 4),
-        half: a.curtain.gapHalfWidth,
+        left: wall.span.left, right: wall.span.right,
       };
     } else {
       boss.conductorGapTell = null;
@@ -427,8 +436,8 @@ function drawAimLine(boss, aim, p = 1) {
   if (tell && boss.core.active) {
     const field = playfieldOf(boss.scene);
     g.fillStyle(METRO_WHITE, 0.08 + 0.14 * clamp(p, 0, 1));
-    g.fillRect(tell.x - tell.half, boss.core.y + 26,
-      tell.half * 2, field.bottom - (boss.core.y + 26));
+    g.fillRect(tell.left, boss.core.y + 26,
+      tell.right - tell.left, field.bottom - (boss.core.y + 26));
   }
 }
 
@@ -459,9 +468,14 @@ function fireConductorCurtain(boss, sigilHue) {
   const field = playfieldOf(boss.scene);
   const x0 = field.x + 26;
   const x1 = field.right - 26;
-  const center = sweepGapCenter(boss.conductorWallIndex, x0, x1, 4);
+  const wall = gapWallForVolley({
+    volleyIndex: boss.conductorWallIndex, x0, x1,
+    spacing: a.spacing,
+    volleysPerSweep: CONDUCTOR_WALLS_PER_CROSSING,
+    width: field.width,
+  });
   boss.conductorWallIndex += 1;
-  const xs = sweepWallXs(x0, x1, a.spacing, center, a.gapHalfWidth);
+  const xs = wall.xs;
   for (const x of xs) {
     boss.enemyBullets.fire(x, boss.core.y + 26, 0, a.speed,
       { sigilHue });

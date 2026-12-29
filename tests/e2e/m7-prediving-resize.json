@@ -1,0 +1,31 @@
+[
+  {
+    "name": "M7(f): resize during the pre-dive tell re-projects preDive.targetX and waits the diver in its new slot",
+    "viewport": "desktop",
+    "query": "scene=Game&wave=2&god=1&tutorial=0&seed=11",
+    "steps": [
+      {"wait": 800},
+      {"expectScene": "Game"},
+      {"waitFor": "window.game.scene.getScene('Game').waveCardStart === null && window.game.scene.getScene('Game').enemies.group.getChildren().some((e) => e.active && e.state === 'formation')", "timeout": 10000},
+      {
+        "name": "instrument: capture the first pre-diving tell and hold its clock open (test-only) so the CDP resize lands mid-tell",
+        "eval": "(() => { const g = window.game.scene.getScene('Game'); window.__pd = null; window.__pdRec = setInterval(() => { for (const e of g.enemies.group.getChildren()) { if (!e.active || e.state !== 'pre-diving' || !e.preDive) continue; if (!window.__pd) { window.__pd = { e, targetX0: e.preDive.targetX, oldWidth: g.playfield.width, oldX: g.playfield.x, t0: e.preDive.t, baseX0: e.baseX }; } // Hold the 350 ms tell open until the resize completes; targetX/baseX logic under test is untouched.\n          e.preDive.t = Math.min(e.preDive.t, 10); break; } }, 15); return true; })()",
+        "expect": {"equals": true}
+      },
+      {"waitFor": "!!window.__pd", "timeout": 30000},
+      {"eval": "(() => { const g = window.game.scene.getScene('Game'); const d = window.__pd; return [d.e.state, d.e.preDive ? d.e.preDive.targetX : null, d.oldWidth, window.game.scale.width]; })()", "expect": {"truthy": true}},
+      {"resize": "phone-landscape"},
+      {
+        "name": "still pre-diving: targetX re-projected by the field-width ratio and clamped, diver snapped to its new slot",
+        "eval": "(() => { const g = window.game.scene.getScene('Game'); const d = window.__pd; const e = d.e; if (!e.preDive) return false; const f = g.playfield; const expected = Math.max(f.x + 16, Math.min(f.right - 16, f.x + ((d.targetX0 - d.oldX) / d.oldWidth) * f.width)); window.__pdCheck = { state: e.state, targetX: e.preDive.targetX, expected, fieldWidth: f.width, x: e.x, baseX: e.baseX, y: e.y, baseY: e.baseY, delta: e.preDive.targetX - d.targetX0 }; return e.state === 'pre-diving' && Math.abs(e.preDive.targetX - expected) < 1 && Math.abs(e.preDive.targetX - d.targetX0) > 50 && Math.abs(e.x - e.baseX) < 1 && Math.abs(e.y - e.baseY) < 1; })()",
+        "expect": {"equals": true}
+      },
+      {
+        "name": "release the hold and let the tell finish: the dive launches from the new field",
+        "eval": "clearInterval(window.__pdRec); window.__pdRec = null; true",
+        "expect": {"equals": true}
+      },
+      {"waitFor": "window.__pd.e.state === 'diving' || window.__pd.e.state === 'formation' || !window.__pd.e.active", "timeout": 5000}
+    ]
+  }
+]

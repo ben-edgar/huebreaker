@@ -1,0 +1,125 @@
+[
+ {
+  "name": "m4a whisper: use ability, clear wave, ready at next wave start with exactly one chime; an already-charged next wave does not chime again",
+  "viewport": "small",
+  "query": "scene=Game&ship=whisper&god=1&seed=7&tutorial=0",
+  "steps": [
+   { "wait": 800 },
+   { "waitFor": "window.game.scene.getScene('Game').waveCardStart === null", "timeout": 10000 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); window.__chime0 = window.__hbSfx.getPlayCount('abilityReady'); return [g.abilityChargeArmed === false, g.abilityReadyAt <= g.time.now, window.__chime0 === 0]; })()", "expect": { "equals": [true, true, true] } },
+   { "press": "Z" },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); return [g.abilityUses === 1, g.abilityReadyAt > g.time.now, g.abilityChargeArmed === true]; })()", "expect": { "equals": [true, true, true] } },
+   { "name": "clear wave 1 (debug kills, polling until the upgrade card)", "waitFor": "(() => { const g = window.game.scene.getScene('Game'); if (!g.upgradeScreen && g.waveCardStart === null) { const ts = [...new Set(g.enemies.group.getChildren().filter((e) => e.active).map((e) => e.type))]; for (const t of ts) g.debugHitType(t, 9); } return !!g.upgradeScreen; })()", "timeout": 30000 },
+   { "press": "1" },
+   { "waitFor": "window.game.scene.getScene('Game').waveNumber === 2 && window.game.scene.getScene('Game').waveCardStart === null", "timeout": 10000 },
+   { "name": "startWave refilled it and the armed chime fired exactly once", "waitFor": "window.game.scene.getScene('Game').abilityChargeArmed === false", "timeout": 3000 },
+   { "wait": 300 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); return [g.waveNumber === 2, g.abilityReadyAt <= g.time.now, g.abilityChargeArmed === false, window.__hbSfx.getPlayCount('abilityReady') - window.__chime0 === 1, g.abilityUses === 1]; })()", "expect": { "equals": [true, true, true, true, true] } },
+   { "name": "clear wave 2 without using the ability: already charged, so the next refill must not chime", "waitFor": "(() => { const g = window.game.scene.getScene('Game'); if (!g.upgradeScreen && g.waveCardStart === null) { const ts = [...new Set(g.enemies.group.getChildren().filter((e) => e.active).map((e) => e.type))]; for (const t of ts) g.debugHitType(t, 9); } return !!g.upgradeScreen; })()", "timeout": 30000 },
+   { "press": "1" },
+   { "waitFor": "window.game.scene.getScene('Game').waveNumber === 3 && window.game.scene.getScene('Game').waveCardStart === null", "timeout": 10000 },
+   { "wait": 400 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); return [g.abilityReadyAt <= g.time.now, g.abilityChargeArmed === false, window.__hbSfx.getPlayCount('abilityReady') - window.__chime0 === 1]; })()", "expect": { "equals": [true, true, true] } }
+  ]
+ },
+ {
+  "name": "m4a anvil (20s cooldown): use Quake, clear wave, ready at next wave start with exactly one chime",
+  "viewport": "small",
+  "query": "scene=Game&ship=anvil&god=1&seed=9&tutorial=0",
+  "steps": [
+   { "wait": 800 },
+   { "waitFor": "window.game.scene.getScene('Game').waveCardStart === null", "timeout": 10000 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); window.__chime0 = window.__hbSfx.getPlayCount('abilityReady'); return [g.abilityText.text === 'Z QUAKE', g.abilityChargeArmed === false]; })()", "expect": { "equals": [true, true] } },
+   { "press": "Z" },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); return [g.abilityUses === 1, g.abilityReadyAt - g.time.now > 15000, g.abilityChargeArmed === true]; })()", "expect": { "equals": [true, true, true] } },
+   { "waitFor": "(() => { const g = window.game.scene.getScene('Game'); if (!g.upgradeScreen && g.waveCardStart === null) { const ts = [...new Set(g.enemies.group.getChildren().filter((e) => e.active).map((e) => e.type))]; for (const t of ts) g.debugHitType(t, 9); } return !!g.upgradeScreen; })()", "timeout": 30000 },
+   { "press": "1" },
+   { "waitFor": "window.game.scene.getScene('Game').waveNumber === 2 && window.game.scene.getScene('Game').waveCardStart === null", "timeout": 10000 },
+   { "waitFor": "window.game.scene.getScene('Game').abilityChargeArmed === false", "timeout": 3000 },
+   { "wait": 300 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); return [g.waveNumber === 2, g.abilityReadyAt <= g.time.now, window.__hbSfx.getPlayCount('abilityReady') - window.__chime0 === 1, g.abilityUses === 1]; })()", "expect": { "equals": [true, true, true, true] } }
+  ]
+ },
+ {
+  "name": "m4b direct pickup: a shard collected on screen takes exactly 0.5s off, with ring tick and -0.5s label",
+  "viewport": "small",
+  "query": "scene=Game&ship=whisper&god=1&seed=7&tutorial=0",
+  "steps": [
+   { "wait": 800 },
+   { "waitFor": "window.game.scene.getScene('Game').waveCardStart === null", "timeout": 10000 },
+   { "press": "Z" },
+   { "wait": 300 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); window.__r0 = g.abilityReadyAt; window.__rc0 = g.abilityShardRecharges; g.shardPickups.spawn(g.player.sprite.x, g.player.sprite.y, 4); return window.__r0 > g.time.now; })()", "expect": { "equals": true } },
+   { "name": "pickup recharges by exactly 500ms and shows the feedback", "waitFor": "(() => { const g = window.game.scene.getScene('Game'); return g.abilityShardRecharges === window.__rc0 + 1 && g.abilityReadyAt === window.__r0 - 500 && !!g.abilityRechargeText && g.abilityRechargeText.visible && g.abilityRechargeText.text.includes('0.5s'); })()", "timeout": 3000 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); return [g.abilityShardTicks.length >= 1, g.abilityShardTicks[0].progress > 0, g.abilityShardTicks[0].progress < 1, g.abilityReadyAt > g.time.now]; })()", "expect": { "equals": [true, true, true, true] } }
+  ]
+ },
+ {
+  "name": "m4b swept shard does not recharge; pickup while charged changes nothing",
+  "viewport": "small",
+  "query": "scene=Game&ship=whisper&god=1&seed=7&tutorial=0",
+  "steps": [
+   { "wait": 800 },
+   { "waitFor": "window.game.scene.getScene('Game').waveCardStart === null", "timeout": 10000 },
+   { "press": "Z" },
+   { "wait": 300 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); window.__r0 = g.abilityReadyAt; window.__rc0 = g.abilityShardRecharges; window.__col0 = g.shardPickups.collected; g.shardPickups.spawn(g.player.sprite.x, g.player.sprite.y - 350, 1); g.shardPickups.sweep(g.player.sprite.x, g.player.sprite.y); return window.__r0 > g.time.now; })()", "expect": { "equals": true } },
+   { "waitFor": "window.game.scene.getScene('Game').shardPickups.collected > window.__col0", "timeout": 4000 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); return [g.abilityReadyAt === window.__r0, g.abilityShardRecharges === window.__rc0]; })()", "expect": { "equals": [true, true] } }
+  ]
+ },
+ {
+  "name": "m4b pickup while charged is a no-op (no recharge, no tick, no label)",
+  "viewport": "small",
+  "query": "scene=Game&ship=whisper&god=1&seed=7&tutorial=0",
+  "steps": [
+   { "wait": 800 },
+   { "waitFor": "window.game.scene.getScene('Game').waveCardStart === null", "timeout": 10000 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); window.__r0 = g.abilityReadyAt; window.__col0 = g.shardPickups.collected; g.shardPickups.spawn(g.player.sprite.x, g.player.sprite.y, 4); return g.abilityReadyAt <= g.time.now; })()", "expect": { "equals": true } },
+   { "waitFor": "window.game.scene.getScene('Game').shardPickups.collected > window.__col0", "timeout": 3000 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); return [g.abilityReadyAt === window.__r0, g.abilityShardRecharges === 0, g.abilityShardTicks.length === 0, !g.abilityRechargeText || !g.abilityRechargeText.visible]; })()", "expect": { "equals": [true, true, true, true] } }
+  ]
+ },
+ {
+  "name": "m4b Hue Nova shards (fling) do not recharge",
+  "viewport": "small",
+  "query": "scene=Game&ship=halo&god=1&seed=5&tutorial=0",
+  "steps": [
+   { "wait": 800 },
+   { "waitFor": "window.game.scene.getScene('Game').waveCardStart === null", "timeout": 10000 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); const p = g.player.sprite; g.enemyBullets.group.getChildren().forEach((b) => b.destroy()); const mk = (dx, dy) => { const b = g.enemyBullets.fire(p.x + dx, p.y + dy, 0, 0); if (b) { b.body.reset(p.x + dx, p.y + dy); b.setVelocity(0, 0); } return b; }; window.__near = [mk(-80, -40), mk(0, -90), mk(95, -10)]; window.__far = mk(0, -320); window.__shards0 = g.shardPickups.collected; return window.__near.every(Boolean) && Boolean(window.__far); })()", "expect": { "equals": true } },
+   { "press": "Z" },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); window.__r0 = g.abilityReadyAt; return [g.abilityUses === 1, g.hueNovaConverted >= 3]; })()", "expect": { "equals": [true, true] } },
+   { "wait": 900 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); return [g.shardPickups.collected - window.__shards0 >= 3, g.abilityReadyAt === window.__r0, g.abilityShardRecharges === 0]; })()", "expect": { "equals": [true, true, true] } }
+  ]
+ },
+ {
+  "name": "m4b shard finishing the recharge plays the ready chime exactly once",
+  "viewport": "small",
+  "query": "scene=Game&ship=whisper&god=1&seed=7&tutorial=0",
+  "steps": [
+   { "wait": 800 },
+   { "waitFor": "window.game.scene.getScene('Game').waveCardStart === null", "timeout": 10000 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); window.__chime0 = window.__hbSfx.getPlayCount('abilityReady'); return true; })()" },
+   { "press": "Z" },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); g.abilityReadyAt = g.time.now + 400; g.shardPickups.spawn(g.player.sprite.x, g.player.sprite.y, 1); return g.abilityUses === 1; })()", "expect": { "equals": true } },
+   { "waitFor": "(() => { const g = window.game.scene.getScene('Game'); return g.abilityShardRecharges === 1 && g.abilityReadyAt <= g.time.now && g.abilityChargeArmed === false; })()", "timeout": 3000 },
+   { "wait": 300 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); return [g.abilityReadyAt <= g.time.now, window.__hbSfx.getPlayCount('abilityReady') - window.__chime0 === 1]; })()", "expect": { "equals": [true, true] } }
+  ]
+ },
+ {
+  "name": "m4a tutorial: clearing wave 1 leaves nothing hanging when wave 2 starts",
+  "viewport": "small",
+  "query": "scene=Game&seed=3&god=1",
+  "steps": [
+   { "waitFor": "window.game.scene.getScene('Game').tutorial && window.game.scene.getScene('Game').tutorial.active === true", "timeout": 6000 },
+   { "waitFor": "(() => { const g = window.game.scene.getScene('Game'); if (!g.upgradeScreen && g.waveCardStart === null) { const ts = [...new Set(g.enemies.group.getChildren().filter((e) => e.active).map((e) => e.type))]; for (const t of ts) g.debugHitType(t, 9); } return !!g.upgradeScreen; })()", "timeout": 30000 },
+   { "press": "1" },
+   { "waitFor": "window.game.scene.getScene('Game').waveNumber === 2", "timeout": 10000 },
+   { "wait": 400 },
+   { "eval": "(() => { const g = window.game.scene.getScene('Game'); return [g.tutorial.active === false, g.tutorialBar === null, g.physics.world.timeScale === 1, g.tutorialSaved === true, g.abilityReadyAt <= g.time.now]; })()", "expect": { "equals": [true, true, true, true, true] } }
+  ]
+ }
+]

@@ -52,10 +52,15 @@ export function wireSceneInput(scene) {
   scene.abilityButton = null;
   if (isTouchDevice() && !scene.demo) {
     const touch = wireTouchControls(scene, {
-      onFlip: () => {
-        // A held drag can't flip (the button hit-test excludes it from
-        // steering); a dead ship or the frozen upgrade screen ignores it.
-        if (scene.gamePaused || scene.upgradeScreen || scene.player.dead) return;
+      onFlip: (isLift = false) => {
+        // A held drag can't flip via the button (currentlyOver excludes
+        // it from steering); a dead ship or the frozen upgrade screen
+        // ignores it. Lifts (touchControls onUp) additionally respect
+        // the respawn gap, the WAVE intro and game over (v6-M2); the ◆
+        // button keeps ignoring those three, as before.
+        if (scene.gamePaused || scene.upgradeScreen || !scene.player || scene.player.dead) return;
+        if (isLift && (scene.respawnSince !== null
+          || scene.waveCardStart !== null || scene.stoppingAt !== null)) return;
         scene.player.flipHue();
         // v5-M4: the ONE flip seam — HUD, parry timestamp, flipCharge
         // arming and the nova (Hue Storm detonates marks) all ride it.

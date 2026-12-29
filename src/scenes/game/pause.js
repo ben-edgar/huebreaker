@@ -13,6 +13,7 @@ import { loadSave, saveGame, recordRunResult } from '../../logic/save.js';
 import { runStatsSnapshot } from './runstats.js';
 import { runShardBalance } from './hud.js';
 import { shiftTimestamps, shouldAutoPause } from '../../logic/pause.js';
+import { bossPauseTargets } from '../../logic/bossClocks.js';
 // v5-M15: guarded overlay open + screen change (the pause flow itself —
 // freeze, resume, respawn — never goes through here, so it is untouched).
 import { openOverlay, changeScene } from '../../ui/sceneFlow.js';
@@ -285,19 +286,32 @@ export function openSettingsFromPause(scene) {
  * M10 decision: quitting mid-run still BANKS the run — the shards earned
  * so far and the score fold into the save through the SAME recordRunResult
  * path GameOver uses (friendlier, consistent with "currency you keep").
- * Leaving the scene right after makes a GameOver double-count impossible;
- * the runBanked flag guards the quit path itself (one bank per run, reset
+ * The runBanked flag guards the quit path itself (one bank per run, reset
  * by create() on the next run).
+ *
+ * v6-M6d: banking only happens once changeScene ACCEPTS the change. If
+ * the transition lock is held (e.g. ~160 ms after an overlay opened),
+ * changeScene returns false and the run must stay paused and unbanked —
+ * banking first and then failing to leave left the run live to bank a
+ * second time at Game Over. A rejected quit schedules a retry that fires
+ * once the lock frees, still paused (cancelled if the player resumes).
  */
 export function quitToHangar(scene) {
-  if (scene.runBanked) {
-    // Guard: never bank twice; just leave.
-    changeScene(scene, 'Hangar');
+  if (!scene.runBanked && !changeScene(scene, 'Hangar')) {
+    // Lock held: do not bank, do not unpause — retry once it frees.
+    scheduleQuitRetry(scene);
     return;
   }
+  if (scene.runBanked) {
+    // Already banked (the change was accepted earlier, or this is a
+    // second call): never bank twice; just (re)attempt to leave.
+    if (!changeScene(scene, 'Hangar')) scheduleQuitRetry(scene);
+    return;
+  }
+  // The change is accepted — bank exactly once now, then unfreeze
+  // cleanly (destroys the menu, shifts the timestamps, releases the
+  // paused clock/physics) while the fade carries the scene away.
   scene.runBanked = true;
-  // Unfreeze cleanly first: destroys the menu, shifts the timestamps and
-  // releases the paused clock/physics before the scene goes away.
   scene.resumeFromPause();
   if (!scene.attract && !scene.demo) {
     const storage = browserStorage();
@@ -316,7 +330,26 @@ export function quitToHangar(scene) {
     scene.bankedSave = updated;
   }
   playSfx('purchase');
-  changeScene(scene, 'Hangar');
+}
+
+/**
+ * Retry a quit rejected by the transition lock, staying paused until
+ * the change is accepted. Polls on a real-time timer; stops if the
+ * scene is gone, the player resumed, or an overlay owns the screen.
+ * @param {import('../Game.js').default} scene
+ */
+function scheduleQuitRetry(scene) {
+  if (scene.quitRetryPending) return;
+  scene.quitRetryPending = true;
+  setTimeout(() => {
+    scene.quitRetryPending = false;
+    if (!scene.sys?.isActive() || !scene.gamePaused) return;
+    if (scene.scene?.isActive?.('Settings')) {
+      scheduleQuitRetry(scene);
+      return;
+    }
+    quitToHangar(scene);
+  }, 40);
 }
 
 /** Position the pause dim (whole canvas) and the menu (base centre). */
@@ -375,6 +408,7 @@ export function timeBookkeeping(scene) {
       'quakeStartedAt', // Anvil Quake shockwave start (v5-M9)
       'chainFizzleUntil', // hue-chain fizzle cooldown (v3 M7)
       'waveClearUntil', // v3-M12: the upgrade card waits out the slide
+      'bossFightStartMs', // v6-M6c: boss best times must exclude pause time
     ] },
     // The live enemy callout's expiry (v4 M7) — pause-shifted like every
     // other deadline so a paused label keeps its remaining time.
@@ -411,31 +445,15 @@ export function timeBookkeeping(scene) {
     targets.push({ obj: sat, keys: ['downUntil'] });
   }
   if (scene.boss) {
-    // v3-M6: every boss attack deadline is a raw loop-clock timestamp
-    // (fly-in, staggered volley clocks, the core's radial ring, the
-    // Warden's sweep/column/shield-cycle/exposure clocks, the Queen's
-    // brood/spread/hue-swap clocks) plus the due time of each queued
-    // volley shot and pending column telegraph — all shift over a pause.
-    // shiftTimestamps skips keys a given boss kind never sets.
-    const b = scene.boss;
-    targets.push({ obj: b, keys: [
-      'enterStartAt', 'fightStartAt',
-      'nextVolleyLeftAt', 'nextVolleyRightAt', 'nextRadialAt',
-      'nextSweepAt', 'nextColumnsAt', 'shieldCycleAt', 'exposureEndsAt',
-      'nextSplitAt', 'nextSpreadAt', 'nextSwapAt',
-    ] });
-    for (const v of b.volleyQueue) {
-      targets.push({ obj: v, keys: ['nextAt'] });
-    }
-    if (b.columnEvent) {
-      targets.push({ obj: b.columnEvent, keys: ['at'] });
-    }
-    // v4-M11: the Warden sweep-lane telegraphs ride the same clock —
-    // their fire time and retire time shift over a pause like every
-    // other deadline (non-Warden bosses hold an empty sweepLanes).
-    for (const lane of b.sweepLanes ?? []) {
-      targets.push({ obj: lane, keys: ['at', 'clearAt'] });
-    }
+    // Every boss attack deadline is a raw loop-clock timestamp (fly-in,
+    // staggered volley clocks, the core's radial ring, the Warden's
+    // sweep/column/shield-cycle/exposure clocks, the Queen's
+    // brood/spread/hue-swap clocks, and every v5 boss's fan/spit/duel/
+    // burst/pulse/shuttle clocks) plus the due time of each queued
+    // volley shot, pending telegraph and loom thread — all shift over
+    // a pause. src/logic/bossClocks.js owns the single list (scalar +
+    // nested); shiftTimestamps skips keys a given boss kind never sets.
+    targets.push(...bossPauseTargets(scene.boss));
   }
   return targets;
 }

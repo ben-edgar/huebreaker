@@ -26,6 +26,15 @@ test('rules: present for both devices, hue matching first, mention shards', () =
   }
 });
 
+test('v6-M4d: shard-recharge lines replace the v5 ship-ability lines (<=55 chars)', () => {
+  assert.deepEqual(HOWTO_RULES.slice(-2), [
+    "GRAB SHARDS MID-WAVE: EACH ONE CUTS 0.5S OFF YOUR",
+    "ABILITY'S RECHARGE. IT ALSO REFILLS EVERY WAVE.",
+  ]);
+  for (const line of HOWTO_RULES.slice(-2)) assert.ok(line.length <= 55, line);
+  assert.doesNotMatch(joined(HOWTO_RULES), /LANCET OVERCHARGES|ECHO REWINDS/);
+});
+
 test('keyboard controls cover every wired key and no touch gestures', () => {
   const text = joined(howToControls(false)).toUpperCase();
   for (const needle of ['A D', 'SPACE', 'X / SHIFT', 'Z', 'P', 'M', 'F']) {

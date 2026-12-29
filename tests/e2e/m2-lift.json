@@ -1,0 +1,575 @@
+[
+  {
+    "name": "m2-lift (390x844): drag lifts flip exactly once, quick tap in drag zone flips, tap above zone and \u25c6 button do not double-flip",
+    "viewport": "phone",
+    "query": "scene=Game&tutorial=0&seed=3&god=1",
+    "steps": [
+      {
+        "wait": 800
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').waveCardStart === null",
+        "timeout": 10000
+      },
+      {
+        "eval": "window.game.scene.getScene('Game').player.hue",
+        "expect": {
+          "equals": 16722902
+        }
+      },
+      {
+        "drag": {
+          "gfrom": [
+            420,
+            900
+          ],
+          "gto": [
+            120,
+            900
+          ],
+          "ms": 400
+        }
+      },
+      {
+        "eval": "window.game.scene.getScene('Game').player.hue",
+        "expect": {
+          "equals": 2287359
+        }
+      },
+      {
+        "tap": {
+          "gx": 270,
+          "gy": 900
+        }
+      },
+      {
+        "eval": "window.game.scene.getScene('Game').player.hue",
+        "expect": {
+          "equals": 16722902
+        }
+      },
+      {
+        "drag": {
+          "gfrom": [
+            120,
+            900
+          ],
+          "gto": [
+            400,
+            900
+          ],
+          "ms": 300
+        }
+      },
+      {
+        "eval": "window.game.scene.getScene('Game').player.hue",
+        "expect": {
+          "equals": 2287359
+        }
+      },
+      {
+        "tap": {
+          "gx": 270,
+          "gy": 300
+        }
+      },
+      {
+        "eval": "window.game.scene.getScene('Game').player.hue",
+        "expect": {
+          "equals": 2287359
+        }
+      },
+      {
+        "tapObject": "window.game.scene.getScene('Game').flipButton"
+      },
+      {
+        "eval": "window.game.scene.getScene('Game').player.hue",
+        "expect": {
+          "equals": 16722902
+        }
+      }
+    ]
+  },
+  {
+    "name": "m2-lift (844x390): a drag lift flips exactly once",
+    "viewport": "phone-landscape",
+    "query": "scene=Game&tutorial=0&seed=3&god=1",
+    "steps": [
+      {
+        "wait": 800
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').waveCardStart === null",
+        "timeout": 10000
+      },
+      {
+        "eval": "window.game.scene.getScene('Game').player.hue",
+        "expect": {
+          "equals": 16722902
+        }
+      },
+      {
+        "drag": {
+          "gfrom": [
+            200,
+            900
+          ],
+          "gto": [
+            400,
+            900
+          ],
+          "ms": 400
+        }
+      },
+      {
+        "eval": "window.game.scene.getScene('Game').player.hue",
+        "expect": {
+          "equals": 2287359
+        }
+      },
+      {
+        "drag": {
+          "gfrom": [
+            400,
+            900
+          ],
+          "gto": [
+            200,
+            900
+          ],
+          "ms": 300
+        }
+      },
+      {
+        "eval": "window.game.scene.getScene('Game').player.hue",
+        "expect": {
+          "equals": 16722902
+        }
+      }
+    ]
+  },
+  {
+    "name": "m2-lift: second finger lift does not flip or steal steering; cancelled touch stops steering without flipping",
+    "viewport": "phone",
+    "query": "scene=Game&tutorial=0&seed=3&god=1",
+    "steps": [
+      {
+        "wait": 800
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').waveCardStart === null",
+        "timeout": 10000
+      },
+      {
+        "eval": "(() => { const c = window.game.canvas; const mk = (id,gx,gy) => { const r = c.getBoundingClientRect(), b = window.game.scale.baseSize; const x = r.left + gx*r.width/b.width, y = r.top + gy*r.height/b.height; return new Touch({identifier:id, target:c, clientX:x, clientY:y, screenX:x, screenY:y, pageX:x, pageY:y}); }; const reg = {}; const fire = (type, touches, changed) => c.dispatchEvent(new TouchEvent(type, {touches, changedTouches:changed, bubbles:true, cancelable:true})); window.__m2 = { down(id,gx,gy){ const t = mk(id,gx,gy); reg[id]=t; fire('touchstart', Object.values(reg), [t]); }, move(id,gx,gy){ const t = mk(id,gx,gy); fire('touchmove', [t], [t]); }, up(id,gx,gy){ const t = mk(id,gx,gy); const rem = Object.values(reg).filter((x)=>x.identifier!==id); delete reg[id]; fire('touchend', rem, [t]); }, cancel(id,gx,gy){ const t = mk(id,gx,gy); delete reg[id]; fire('touchcancel', [], [t]); } }; return true; })()",
+        "expect": {
+          "equals": true
+        }
+      },
+      {
+        "eval": "(async () => { const g = window.game.scene.getScene('Game'); window.__m2.down(1, 270, 900); await new Promise(r=>setTimeout(r,120)); window.__m2.down(2, 150, 900); await new Promise(r=>setTimeout(r,120)); const firing = g.player.touchFiring; window.__m2.up(2, 150, 900); await new Promise(r=>setTimeout(r,120)); return [firing, g.player.touchFiring, g.player.hue]; })()",
+        "expect": {
+          "equals": [
+            true,
+            true,
+            16722902
+          ]
+        }
+      },
+      {
+        "eval": "(async () => { const g = window.game.scene.getScene('Game'); window.__m2.up(1, 270, 900); await new Promise(r=>setTimeout(r,120)); return [g.player.touchFiring, g.player.hue]; })()",
+        "expect": {
+          "equals": [
+            false,
+            2287359
+          ]
+        }
+      },
+      {
+        "eval": "(async () => { const g = window.game.scene.getScene('Game'); window.__m2.down(1, 270, 900); await new Promise(r=>setTimeout(r,120)); window.__m2.cancel(1, 270, 900); await new Promise(r=>setTimeout(r,120)); return [g.player.touchFiring, g.player.hue]; })()",
+        "expect": {
+          "equals": [
+            false,
+            2287359
+          ]
+        }
+      },
+      {
+        "drag": {
+          "gfrom": [
+            120,
+            900
+          ],
+          "gto": [
+            400,
+            900
+          ],
+          "ms": 300
+        }
+      },
+      {
+        "eval": "window.game.scene.getScene('Game').player.hue",
+        "expect": {
+          "equals": 16722902
+        }
+      }
+    ]
+  },
+  {
+    "name": "m2-lift: lift while paused, in the respawn gap, or with stoppingAt set does not flip; next touch steers normally",
+    "viewport": "phone",
+    "query": "scene=Game&tutorial=0&seed=3&god=1",
+    "steps": [
+      {
+        "wait": 800
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').waveCardStart === null",
+        "timeout": 10000
+      },
+      {
+        "eval": "(() => { const c = window.game.canvas; const mk = (id,gx,gy) => { const r = c.getBoundingClientRect(), b = window.game.scale.baseSize; const x = r.left + gx*r.width/b.width, y = r.top + gy*r.height/b.height; return new Touch({identifier:id, target:c, clientX:x, clientY:y, screenX:x, screenY:y, pageX:x, pageY:y}); }; const reg = {}; const fire = (type, touches, changed) => c.dispatchEvent(new TouchEvent(type, {touches, changedTouches:changed, bubbles:true, cancelable:true})); window.__m2 = { down(id,gx,gy){ const t = mk(id,gx,gy); reg[id]=t; fire('touchstart', Object.values(reg), [t]); }, move(id,gx,gy){ const t = mk(id,gx,gy); fire('touchmove', [t], [t]); }, up(id,gx,gy){ const t = mk(id,gx,gy); const rem = Object.values(reg).filter((x)=>x.identifier!==id); delete reg[id]; fire('touchend', rem, [t]); }, cancel(id,gx,gy){ const t = mk(id,gx,gy); delete reg[id]; fire('touchcancel', [], [t]); } }; return true; })()",
+        "expect": {
+          "equals": true
+        }
+      },
+      {
+        "eval": "(async () => { const g = window.game.scene.getScene('Game'); window.__m2.down(1, 270, 900); await new Promise(r=>setTimeout(r,100)); g.togglePause(); await new Promise(r=>setTimeout(r,100)); window.__m2.up(1, 270, 900); await new Promise(r=>setTimeout(r,100)); const r = [g.gamePaused, g.player.touchFiring, g.player.hue]; g.togglePause(); return r; })()",
+        "expect": {
+          "equals": [
+            true,
+            false,
+            16722902
+          ]
+        }
+      },
+      {
+        "eval": "(async () => { const g = window.game.scene.getScene('Game'); window.__m2.down(1, 270, 900); await new Promise(r=>setTimeout(r,100)); g.respawnSince = g.time.now; window.__m2.up(1, 270, 900); g.respawnSince = null; await new Promise(r=>setTimeout(r,100)); return [g.player.touchFiring, g.player.hue, g.respawnSince]; })()",
+        "expect": {
+          "equals": [
+            false,
+            16722902,
+            null
+          ]
+        }
+      },
+      {
+        "eval": "(async () => { const g = window.game.scene.getScene('Game'); window.__m2.down(1, 270, 900); await new Promise(r=>setTimeout(r,100)); g.stoppingAt = g.time.now + 5000; window.__m2.up(1, 270, 900); const r = [g.player.touchFiring, g.player.hue]; g.stoppingAt = null; await new Promise(r=>setTimeout(r,100)); return r; })()",
+        "expect": {
+          "equals": [
+            false,
+            16722902
+          ]
+        }
+      },
+      {
+        "drag": {
+          "gfrom": [
+            120,
+            900
+          ],
+          "gto": [
+            400,
+            900
+          ],
+          "ms": 300
+        }
+      },
+      {
+        "eval": "window.game.scene.getScene('Game').player.hue",
+        "expect": {
+          "equals": 2287359
+        }
+      }
+    ]
+  },
+  {
+    "name": "m2-lift: finger down during the WAVE intro flips once when lifted in play",
+    "viewport": "phone",
+    "query": "scene=Game&tutorial=0&seed=3&god=1",
+    "steps": [
+      {
+        "wait": 800
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').waveCardStart === null",
+        "timeout": 10000
+      },
+      {
+        "eval": "(() => { const c = window.game.canvas; const mk = (id,gx,gy) => { const r = c.getBoundingClientRect(), b = window.game.scale.baseSize; const x = r.left + gx*r.width/b.width, y = r.top + gy*r.height/b.height; return new Touch({identifier:id, target:c, clientX:x, clientY:y, screenX:x, screenY:y, pageX:x, pageY:y}); }; const reg = {}; const fire = (type, touches, changed) => c.dispatchEvent(new TouchEvent(type, {touches, changedTouches:changed, bubbles:true, cancelable:true})); window.__m2 = { down(id,gx,gy){ const t = mk(id,gx,gy); reg[id]=t; fire('touchstart', Object.values(reg), [t]); }, move(id,gx,gy){ const t = mk(id,gx,gy); fire('touchmove', [t], [t]); }, up(id,gx,gy){ const t = mk(id,gx,gy); const rem = Object.values(reg).filter((x)=>x.identifier!==id); delete reg[id]; fire('touchend', rem, [t]); }, cancel(id,gx,gy){ const t = mk(id,gx,gy); delete reg[id]; fire('touchcancel', [], [t]); } }; return true; })()",
+        "expect": {
+          "equals": true
+        }
+      },
+      {
+        "eval": "(async () => { const g = window.game.scene.getScene('Game'); g.startWave(g.waveNumber + 1, g.time.now); window.__m2.down(1, 270, 900); await new Promise(r=>setTimeout(r,50)); return [g.waveCardStart !== null, g.player.touchFiring]; })()",
+        "expect": {
+          "equals": [
+            true,
+            true
+          ]
+        }
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').waveCardStart === null",
+        "timeout": 10000
+      },
+      {
+        "eval": "(async () => { const g = window.game.scene.getScene('Game'); const before = g.player.hue; window.__m2.up(1, 270, 900); await new Promise(r=>setTimeout(r,150)); return [g.player.touchFiring, g.player.hue !== before]; })()",
+        "expect": {
+          "equals": [
+            false,
+            true
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "m2-lift: pointerupoutside (lift off the canvas) flips once",
+    "viewport": "phone",
+    "query": "scene=Game&tutorial=0&seed=3&god=1",
+    "steps": [
+      {
+        "wait": 800
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').waveCardStart === null",
+        "timeout": 10000
+      },
+      {
+        "eval": "(async () => { const g = window.game.scene.getScene('Game'); const before = g.player.hue; const c = window.game.canvas; const r = c.getBoundingClientRect(); const t = (x,y) => new Touch({identifier: 7, target: c, clientX: x, clientY: y, screenX: x, screenY: y, pageX: x, pageY: y}); c.dispatchEvent(new TouchEvent('touchstart', {touches: [t(r.left + r.width/2, r.top + r.height*0.9)], changedTouches: [t(r.left + r.width/2, r.top + r.height*0.9)], bubbles: true, cancelable: true})); await new Promise(res => setTimeout(res, 150)); const firing = g.player.touchFiring; c.dispatchEvent(new TouchEvent('touchend', {touches: [], changedTouches: [t(r.left - 60, r.top + r.height*0.9)], bubbles: true, cancelable: true})); await new Promise(res => setTimeout(res, 200)); return [firing, g.player.touchFiring, g.player.hue !== before]; })()",
+        "expect": {
+          "equals": [
+            true,
+            false,
+            true
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "m2-lift: lift while dead and lift after debugEndRun (stoppingAt) do not flip",
+    "viewport": "phone",
+    "query": "scene=Game&tutorial=0&seed=3",
+    "steps": [
+      {
+        "wait": 800
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').waveCardStart === null",
+        "timeout": 10000
+      },
+      {
+        "eval": "(() => { const c = window.game.canvas; const mk = (id,gx,gy) => { const r = c.getBoundingClientRect(), b = window.game.scale.baseSize; const x = r.left + gx*r.width/b.width, y = r.top + gy*r.height/b.height; return new Touch({identifier:id, target:c, clientX:x, clientY:y, screenX:x, screenY:y, pageX:x, pageY:y}); }; const reg = {}; const fire = (type, touches, changed) => c.dispatchEvent(new TouchEvent(type, {touches, changedTouches:changed, bubbles:true, cancelable:true})); window.__m2 = { down(id,gx,gy){ const t = mk(id,gx,gy); reg[id]=t; fire('touchstart', Object.values(reg), [t]); }, move(id,gx,gy){ const t = mk(id,gx,gy); fire('touchmove', [t], [t]); }, up(id,gx,gy){ const t = mk(id,gx,gy); const rem = Object.values(reg).filter((x)=>x.identifier!==id); delete reg[id]; fire('touchend', rem, [t]); }, cancel(id,gx,gy){ const t = mk(id,gx,gy); delete reg[id]; fire('touchcancel', [], [t]); } }; return true; })()",
+        "expect": {
+          "equals": true
+        }
+      },
+      {
+        "eval": "(async () => { const g = window.game.scene.getScene('Game'); g.invulnUntil = 0; window.__m2.down(1, 270, 900); await new Promise(r=>setTimeout(r,100)); g.hitPlayer(); await new Promise(r=>setTimeout(r,100)); window.__m2.up(1, 270, 900); await new Promise(r=>setTimeout(r,100)); return [g.player.dead, g.stoppingAt, g.player.touchFiring, g.player.hue]; })()",
+        "expect": {
+          "equals": [
+            true,
+            null,
+            false,
+            16722902
+          ]
+        }
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').player.dead === false",
+        "timeout": 8000
+      },
+      {
+        "eval": "(async () => { const g = window.game.scene.getScene('Game'); window.__m2.down(1, 270, 900); await new Promise(r=>setTimeout(r,100)); g.debugEndRun(); await new Promise(r=>setTimeout(r,100)); window.__m2.up(1, 270, 900); await new Promise(r=>setTimeout(r,100)); return [g.player.dead, g.stoppingAt !== null, g.player.touchFiring, g.player.hue]; })()",
+        "expect": {
+          "equals": [
+            true,
+            true,
+            false,
+            16722902
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "m2-lift: finger held into the upgrade cards lifts without flipping; tapping a card does not steer or flip",
+    "viewport": "phone",
+    "query": "scene=Game&tutorial=0&seed=3&god=1",
+    "steps": [
+      {
+        "wait": 800
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').waveCardStart === null",
+        "timeout": 10000
+      },
+      {
+        "wait": 1000
+      },
+      {
+        "eval": "(() => { const c = window.game.canvas; const mk = (id,gx,gy) => { const r = c.getBoundingClientRect(), b = window.game.scale.baseSize; const x = r.left + gx*r.width/b.width, y = r.top + gy*r.height/b.height; return new Touch({identifier:id, target:c, clientX:x, clientY:y, screenX:x, screenY:y, pageX:x, pageY:y}); }; const reg = {}; const fire = (type, touches, changed) => c.dispatchEvent(new TouchEvent(type, {touches, changedTouches:changed, bubbles:true, cancelable:true})); window.__m2 = { down(id,gx,gy){ const t = mk(id,gx,gy); reg[id]=t; fire('touchstart', Object.values(reg), [t]); }, move(id,gx,gy){ const t = mk(id,gx,gy); fire('touchmove', [t], [t]); }, up(id,gx,gy){ const t = mk(id,gx,gy); const rem = Object.values(reg).filter((x)=>x.identifier!==id); delete reg[id]; fire('touchend', rem, [t]); }, cancel(id,gx,gy){ const t = mk(id,gx,gy); delete reg[id]; fire('touchcancel', [], [t]); } }; return true; })()",
+        "expect": {
+          "equals": true
+        }
+      },
+      {
+        "eval": "(async () => { const g = window.game.scene.getScene('Game'); window.__m2.down(1, 270, 900); return [g.player.touchFiring, g.player.hue]; })()",
+        "expect": {
+          "equals": [
+            true,
+            16722902
+          ]
+        }
+      },
+      {
+        "eval": "window.game.scene.getScene('Game').debugKillN(99)"
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').upgradeScreen !== null",
+        "timeout": 10000
+      },
+      {
+        "eval": "(async () => { const g = window.game.scene.getScene('Game'); window.__m2.up(1, 270, 900); await new Promise(r=>setTimeout(r,120)); return [g.player.touchFiring, g.player.hue, g.upgradeScreen !== null]; })()",
+        "expect": {
+          "equals": [
+            false,
+            16722902,
+            true
+          ]
+        }
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').upgradeScreen.hitAreas[2].alpha > 0.5",
+        "timeout": 4000
+      },
+      {
+        "tapObject": "window.game.scene.getScene('Game').upgradeScreen.hitAreas[2]",
+        "ms": 80
+      },
+      {
+        "eval": "window.game.scene.getScene('Game').player.hue",
+        "expect": {
+          "equals": 16722902
+        }
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').waveCardStart === null",
+        "timeout": 10000
+      },
+      {
+        "drag": {
+          "gfrom": [
+            120,
+            900
+          ],
+          "gto": [
+            400,
+            900
+          ],
+          "ms": 300
+        }
+      },
+      {
+        "eval": "window.game.scene.getScene('Game').player.hue",
+        "expect": {
+          "equals": 2287359
+        }
+      }
+    ]
+  },
+  {
+    "name": "m2-lift: tapping SKIP or RESUME (pointerdown closes the screen) does not start a steering drag or flip",
+    "viewport": "phone",
+    "query": "scene=Game&seed=3&god=1&touch=1",
+    "steps": [
+      {
+        "waitFor": "window.game.scene.getScene('Game').tutorial !== undefined && window.game.scene.getScene('Game').tutorial.active === true",
+        "timeout": 6000
+      },
+      {
+        "tapObject": "window.game.scene.getScene('Game').tutorialBar.skip"
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').tutorialSaved === true",
+        "timeout": 4000
+      },
+      {
+        "eval": "window.game.scene.getScene('Game').player.hue",
+        "expect": {
+          "equals": 16722902
+        }
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').waveCardStart === null",
+        "timeout": 10000
+      },
+      {
+        "tapObject": "window.game.scene.getScene('Game').pauseButton"
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').gamePaused === true",
+        "timeout": 2000
+      },
+      {
+        "tapObject": "window.game.scene.getScene('Game').pauseOverlay.rows[0].hit"
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').gamePaused === false",
+        "timeout": 2000
+      },
+      {
+        "eval": "window.game.scene.getScene('Game').player.hue",
+        "expect": {
+          "equals": 16722902
+        }
+      }
+    ]
+  },
+  {
+    "name": "m2-lift: tutorial hue hint shows the touch wording while held, and the lift completes it once it has been on screen ~1s",
+    "viewport": "phone",
+    "query": "scene=Game&seed=3&god=1&touch=1",
+    "steps": [
+      {
+        "waitFor": "window.game.scene.getScene('Game').tutorial !== undefined && window.game.scene.getScene('Game').tutorial.active === true",
+        "timeout": 6000
+      },
+      {
+        "waitFor": "window.game.scene.getScene('Game').waveCardStart === null",
+        "timeout": 10000
+      },
+      {
+        "eval": "(() => { const c = window.game.canvas; const mk = (id,gx,gy) => { const r = c.getBoundingClientRect(), b = window.game.scale.baseSize; const x = r.left + gx*r.width/b.width, y = r.top + gy*r.height/b.height; return new Touch({identifier:id, target:c, clientX:x, clientY:y, screenX:x, screenY:y, pageX:x, pageY:y}); }; const reg = {}; const fire = (type, touches, changed) => c.dispatchEvent(new TouchEvent(type, {touches, changedTouches:changed, bubbles:true, cancelable:true})); window.__m2 = { down(id,gx,gy){ const t = mk(id,gx,gy); reg[id]=t; fire('touchstart', Object.values(reg), [t]); }, move(id,gx,gy){ const t = mk(id,gx,gy); fire('touchmove', [t], [t]); }, up(id,gx,gy){ const t = mk(id,gx,gy); const rem = Object.values(reg).filter((x)=>x.identifier!==id); delete reg[id]; fire('touchend', rem, [t]); }, cancel(id,gx,gy){ const t = mk(id,gx,gy); delete reg[id]; fire('touchcancel', [], [t]); } }; return true; })()",
+        "expect": {
+          "equals": true
+        }
+      },
+      {
+        "eval": "(async () => { const g = window.game.scene.getScene('Game'); window.__m2.down(1, 150, 900); await new Promise(r=>setTimeout(r,300)); window.__m2.move(1, 320, 900); await new Promise(r=>setTimeout(r,300)); return [g.tutorial.hintIndex, g.tutorialBar ? g.tutorialBar.text.text : null, g.player.touchFiring]; })()",
+        "expect": {
+          "equals": [
+            2,
+            "MATCH THE HUE! LIFT TO FLIP",
+            true
+          ]
+        }
+      },
+      {
+        "wait": 1200
+      },
+      {
+        "eval": "(async () => { const g = window.game.scene.getScene('Game'); window.__m2.up(1, 320, 900); await new Promise(r=>setTimeout(r,200)); return [g.tutorial.hintIndex >= 3, g.player.hue]; })()",
+        "expect": {
+          "equals": [
+            true,
+            2287359
+          ]
+        }
+      }
+    ]
+  }
+]

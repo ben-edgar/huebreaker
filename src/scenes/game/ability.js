@@ -19,6 +19,15 @@ import {
 import { damageEnemy } from './combat.js';
 import { haptic } from './haptics.js';
 import { explodeCapped } from '../../logic/particleCap.js';
+import {
+  SHARD_RECHARGE_MS, shardRechargeResult, countsAsShardRecharge,
+} from '../../logic/shardRecharge.js';
+
+// v6-M4b shard-recharge feedback: gold ring ticks live this long and at
+// most this many show at once; the "−0.5s" labels fade over this long.
+const SHARD_TICK_MS = 1200;
+const SHARD_TICK_CAP = 3;
+const SHARD_LABEL_MS = 900;
 
 // Dash tuning: the 240px burst plays out over this many ms (fast, but the
 // trail is visible); the i-frames come from the ability def (250ms).
@@ -376,6 +385,68 @@ function doHueNova(scene, time, def) {
 }
 
 /**
+ * v6-M4b: a shard the ship picked up itself takes SHARD_RECHARGE_MS off
+ * the ability's remaining cooldown. Swept shards and Hue Nova flings
+ * (rec.sweeping) never count. When the pickup finishes the recharge, the
+ * armed flag makes updateAbilityHud play the normal ready chime once;
+ * a partial pickup also arms it, so a naturally-completing recharge
+ * chimes too. Returns whether time was really taken off.
+ * @param {import('../Game.js').default} scene
+ * @param {{sweeping?: boolean}|null|undefined} rec the collected record
+ * @param {number} [time] scene time in ms (defaults to scene.time.now)
+ * @returns {boolean} whether the cooldown actually shortened
+ */
+export function applyShardRecharge(scene, rec, time = scene?.time.now) {
+  if (!scene || !countsAsShardRecharge(rec)) return false;
+  if (!Number.isFinite(time)) return false;
+  const result = shardRechargeResult(scene.abilityReadyAt, time);
+  if (!result.appliedMs) return false; // already charged: no-op, no feedback
+  scene.abilityReadyAt = result.readyAt;
+  if (!result.wasReady) scene.abilityChargeArmed = true;
+  scene.abilityShardRecharges = (scene.abilityShardRecharges ?? 0) + 1;
+  const ticks = Array.isArray(scene.abilityShardTicks)
+    ? scene.abilityShardTicks : (scene.abilityShardTicks = []);
+  ticks.push({
+    at: time,
+    expiresAt: time + SHARD_TICK_MS,
+    progress: cooldownProgress(scene, time, coolantLevel(scene)),
+  });
+  while (ticks.length > SHARD_TICK_CAP) ticks.shift();
+  showShardRechargeLabel(scene, 'hud');
+  if (scene.abilityButton?.visible) showShardRechargeLabel(scene, 'button');
+  return true;
+}
+
+/**
+ * v6-M4b: the small gold "−0.5s" label beside one cooldown ring (HUD
+ * readout or ✦ button). One reusable text per location, faded (never
+ * flashed) over SHARD_LABEL_MS; re-pickups restart the same fade.
+ * @param {import('../Game.js').default} scene
+ * @param {'hud'|'button'} where
+ */
+function showShardRechargeLabel(scene, where) {
+  if (!scene.add || !scene.tweens) return;
+  const key = where === 'hud'
+    ? 'abilityRechargeText' : 'abilityButtonRechargeText';
+  let label = scene[key];
+  if (label && label.destroyed) label = null;
+  if (!label) {
+    label = scene.add.text(0, 0, '', {
+      fontFamily: 'monospace', fontSize: '11px', color: '#ffd75e',
+    }).setDepth(11).setVisible(false);
+    if (where === 'button') label.setOrigin(0.5, 0.5);
+    scene[key] = label;
+  }
+  scene.tweens.killTweensOf(label);
+  label.setText(`\u2212${SHARD_RECHARGE_MS / 1000}s`).setAlpha(0.95).setVisible(true);
+  scene.tweens.add({
+    targets: label, alpha: 0, duration: SHARD_LABEL_MS,
+    ease: 'Quad.easeOut',
+    onComplete: () => { if (!label.destroyed) label.setVisible(false); },
+  });
+}
+
+/**
  * The debug seam behind the e2e cooldown checks: fast-forward the ability
  * cooldown by stamping it ready at the current scene time (honest — it just
  * moves the timestamp; everything downstream reads the same field).
@@ -455,6 +526,12 @@ export function updateAbilityHud(scene, time) {
   // v4-M4 ready pulse: the rings redraw around this scale every frame.
   const ringScale = Number.isFinite(scene.abilityRingScale)
     ? scene.abilityRingScale : 1;
+  // v6-M4b: drop expired shard-recharge ticks; the rest paint as gold
+  // radial ticks at the progress each pickup jumped the arc to.
+  if (Array.isArray(scene.abilityShardTicks)) {
+    scene.abilityShardTicks = scene.abilityShardTicks
+      .filter((t) => t && time < t.expiresAt);
+  }
   const drawArc = (g, cx, cy, r) => {
     g.clear();
     const rr = r * ringScale;
@@ -465,6 +542,14 @@ export function updateAbilityHud(scene, time) {
       g.beginPath();
       g.arc(cx, cy, rr, -Math.PI / 2,
         -Math.PI / 2 + progress * Math.PI * 2, false);
+      g.strokePath();
+    }
+    for (const tick of scene.abilityShardTicks ?? []) {
+      const a = -Math.PI / 2 + tick.progress * Math.PI * 2;
+      g.lineStyle(3, 0xffd75e, 0.95);
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a) * (rr - 3), cy + Math.sin(a) * (rr - 3));
+      g.lineTo(cx + Math.cos(a) * (rr + 3), cy + Math.sin(a) * (rr + 3));
       g.strokePath();
     }
   };
@@ -485,5 +570,17 @@ export function updateAbilityHud(scene, time) {
   if (scene.abilityButtonRing && scene.abilityButton?.visible) {
     drawArc(scene.abilityButtonRing, scene.abilityButton.x,
       scene.abilityButton.y, ABILITY_BUTTON_RADIUS + 4);
+  }
+  // v6-M4b: keep the "−0.5s" labels glued beside their rings on resize.
+  if (scene.abilityHudPos && scene.abilityRechargeText?.visible
+    && !scene.abilityRechargeText.destroyed) {
+    scene.abilityRechargeText.setPosition(
+      scene.abilityHudPos.x + 22, scene.abilityHudPos.y - 18);
+  }
+  if (scene.abilityButton?.visible && scene.abilityButtonRechargeText?.visible
+    && !scene.abilityButtonRechargeText.destroyed) {
+    scene.abilityButtonRechargeText.setPosition(
+      scene.abilityButton.x,
+      scene.abilityButton.y - ABILITY_BUTTON_RADIUS - 14);
   }
 }

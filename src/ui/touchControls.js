@@ -14,6 +14,7 @@ import { playfieldOf, onViewportResize } from './viewport.js';
 import { clamp } from '../logic/layout.js';
 import { PLAYFIELD_MARGIN } from '../logic/playfield.js';
 import { abilityFor } from '../logic/abilities.js';
+import { shouldFlipOnLift } from '../logic/liftFlip.js';
 import {
   flipButtonRect, pauseButtonRect, abilityButtonRect, isInDragZone,
   FLIP_BUTTON_RADIUS, ABILITY_BUTTON_RADIUS, PAUSE_BUTTON_SIZE,
@@ -164,14 +165,20 @@ export function wireTouchControls(scene, handlers) {
 
   let dragPointerId = null; // the touch that owns movement, or null
 
-  const onDown = (pointer) => {
+  const onDown = (pointer, currentlyOver) => {
     const player = scene.player;
     // No steering while paused or while the upgrade card screen is up (M5):
     // a tap outside a card must not queue a drag target for after the pick.
     if (!player || scene.gamePaused || scene.upgradeScreen) return;
-    // A tap on an interactive object (flip/pause/fullscreen button) is a
-    // button press, never a steering drag.
-    if (scene.input.hitTestPointer(pointer).length > 0) return;
+    // A tap on an interactive object (flip/pause/fullscreen button, a card,
+    // the pause menu, SKIP…) is a button press, never a steering drag.
+    // Use the handler's `currentlyOver` (what was under the finger BEFORE
+    // a pointerdown handler closed that screen) — re-testing with
+    // hitTestPointer would miss objects already destroyed by the pick /
+    // resume handler that ran first (v6-M2).
+    if (Array.isArray(currentlyOver) && currentlyOver.length > 0) return;
+    if (!Array.isArray(currentlyOver)
+      && scene.input.hitTestPointer(pointer).length > 0) return;
     // Extra touches while one already steers are ignored (multi-touch:
     // movement follows the first finger only).
     if (dragPointerId !== null) return;
@@ -199,12 +206,33 @@ export function wireTouchControls(scene, handlers) {
     }
   };
   const onUp = (pointer) => {
-    if (dragPointerId === null || pointer.id !== dragPointerId) return;
+    const isSteeringPointer = dragPointerId !== null
+      && pointer.id === dragPointerId;
+    if (!isSteeringPointer) return; // second finger / button lift: no flip
     dragPointerId = null;
     const player = scene.player;
+    // Steering always stops on a lift, cancelled or not (v6-M2: a
+    // touchcancel arrives as pointerup with wasCanceled === true).
     if (player) {
       player.touchFiring = false;
       player.touchTargetX = null;
+    }
+    // v6-M2 lift-to-flip: the same onFlip as the ◆ button, exactly once
+    // per steering lift (pointerupoutside counts too — same handler).
+    // A finger held through a pause / card screen / death is caught by
+    // the lift-time checks; a finger held through the WAVE intro lifts
+    // into play and flips, because only the lift is checked.
+    if (shouldFlipOnLift({
+      isSteeringPointer: true,
+      wasCanceled: pointer.wasCanceled === true,
+      gamePaused: scene.gamePaused,
+      upgradeScreen: scene.upgradeScreen,
+      playerDead: Boolean(player?.dead),
+      respawnSince: scene.respawnSince,
+      waveCardStart: scene.waveCardStart,
+      stoppingAt: scene.stoppingAt,
+    })) {
+      handlers.onFlip(true);
     }
   };
 

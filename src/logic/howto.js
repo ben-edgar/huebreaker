@@ -40,7 +40,7 @@ export const KEYBOARD_CONTROLS = [
 export const TOUCH_CONTROLS = [
   'DRAG LOWER SCREEN    MOVE',
   'HOLD                 AUTO-FIRE',
-  'TAP ◆                FLIP HUE',
+  'LIFT FINGER / TAP ◆  FLIP HUE',
   'TAP ✦                SHIP ABILITY',
   'TAP ❚❚               PAUSE',
   'CARD SCREEN          TAP A CARD TO PICK',

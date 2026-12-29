@@ -24,7 +24,7 @@
 import {
   TUTORIAL_HINTS, TUTORIAL_TIME_SCALE,
   createTutorialState, beginTutorial, tutorialAdvance, skipTutorial,
-  isTutorialInputKey, abilityHintText, abilityHintArmed,
+  isTutorialInputKey, abilityHintText, abilityHintArmed, hueHintText,
   isPauseToggleKey, abilityHintChargingText,
 } from '../../logic/tutorial.js';
 import { abilityReady } from '../../logic/abilities.js';
@@ -106,7 +106,7 @@ export function maybeStartTutorial(scene, runSave) {
   // (?wave=N) skips the tutorial without burning the flag.
   if (scene.waveNumber !== 1) return;
   const state = createTutorialState();
-  beginTutorial(state, observe(scene));
+  beginTutorial(state, observe(scene), scene.time.now);
   /** @type {?object} e2e seam: the live tutorial state (see header). */
   scene.tutorial = state;
   buildTutorialBar(scene);
@@ -204,6 +204,10 @@ function refreshTutorialBar(scene) {
     bar.text.setText(abilityHintText(scene.shipId, isTouchDevice()));
     bar.sub.setText(hint.subtext || '');
     startAbilityPulses(scene);
+  } else if (hint.id === 'hue') {
+    // v6-M2: touch wording (LIFT TO FLIP); keyboard keeps the X text.
+    bar.text.setText(hueHintText(isTouchDevice()));
+    bar.sub.setText('');
   } else {
     bar.text.setText(hint.text);
     bar.sub.setText('');
@@ -320,7 +324,7 @@ export function tutorialTick(scene) {
     finishTutorial(scene, true);
     return;
   }
-  tutorialAdvance(state, observe(scene));
+  tutorialAdvance(state, observe(scene), scene.time.now);
   if (state.active) {
     // v4-M3 reviewer fix: the ABILITY hint does not paint (and its pulses
     // do not start) until the ability is READY — a ✦ tap during hints 1–3

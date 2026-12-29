@@ -1111,3 +1111,113 @@ Hangar and Ship Select fit NINE ships at all three sizes (paged rows).
   press states + soft UI click + obvious keyboard focus; Title attract demo
   shows v5 features and the name pulses with the menu music; every screen
   screenshotted at three sizes with overflow fixed.
+
+# v6 (overnight run 6)
+
+Bug-fix night first (the BINARY rebuild bug), then playtest feel, then save
+safety. Hue matching stays the core rule; nothing gets easier except the
+bullet-wall gap widths named below.
+
+## v6-M1: a downed BINARY orb must stay down until it rebuilds
+
+A BINARY orb hit while flying in goes to `'down'` (hp 0, alpha 0.35); its
+fly-in tween must still carry it to its slot, but settling must never
+overwrite `'down'` — one shared guard (`settleFormation` in
+`src/entities/enemies/behavior.js`'s sibling helper) is used by every
+`'formation'` assignment (fly-in, rebuild, pre-dive, `beginReturn`,
+`relayoutMgr`). The 1.5 s rebuild then ends as today for a settled orb:
+in its slot, hp 1, alpha 1, state `'formation'`, swaying. Safety net: an
+active enemy at hp ≤ 0 that is not inside its normal rebuild window for
+> 2 s of *unpaused* game time is removed through the normal kill path
+(score and pair links stay right); counted in `scene.stuckRescues`.
+
+## v6-M2: lift to flip (touch)
+
+Lifting the steering finger flips hue (one lift = exactly one flip, via
+the same `onFlip` handler as the ◆ button; a quick tap in the drag zone
+counts too). No flip when: the lift is from a button or a second finger;
+the touch was cancelled (`pointer.wasCanceled`); paused, upgrade cards
+up, in the respawn gap, during the WAVE intro, player dead, or run over
+(lifts only: `respawnSince`, `waveCardStart`, `stoppingAt`). A lift off
+the canvas (`pointerupoutside`) counts. Taps that close a screen (cards,
+RESUME) don't start a steering touch: the scene handler uses its
+`currentlyOver` argument. How to Play touch line:
+`LIFT FINGER / TAP ◆  FLIP HUE`. Tutorial hue hint (touch):
+`MATCH THE HUE! LIFT TO FLIP`; it needs ~1 s on screen before a flip
+completes it.
+
+## v6-M3: smoother movement, fair gaps
+
+- Keyboard ramp (pure `src/logic/shipMotion.js`, frame time passed in and
+  capped): speed-up over **90 ms**, stop over **60 ms**; reversing drops
+  the old direction instantly then ramps the new way. Touch steering
+  stays direct; the autopilot gets the cap but no ramp.
+- `shipSpeedScale(width)`: the `speedScale` curve capped at **1.4**
+  (was up to 2×), used for the ship only; `speedScale` unchanged for
+  formation spacing.
+- **Gap rule** (pure `src/logic/gaps.js`): every opening is at least
+  **170 × shipSpeedScale(width)** px between bullet centres; bullets
+  closer than half that width to the gap centre are left out, and the
+  centre stays at least half that width inside both wall ends. One
+  shared function drives the firing, the tell and the drawn lane.
+  Reachability: the slowest ship (ANVIL, 170 px/s unboosted) must cross
+  from one opening to the next in ≤ 85% of the wall interval:
+  `(step − (opening − hitbox − 14)) / speed`. Warden: 8 walls per
+  crossing (was 6). CONDUCTOR curtain: same rule, named
+  `CONDUCTOR_WALLS_PER_CROSSING = 8`. WEAVER: separate gap constant
+  **130 × shipSpeedScale(width)** px; bullet count/spacing unchanged.
+  Warden columns and the Eclipse/Mirror/Loom rings already leave enough
+  room — untouched.
+
+## v6-M4: the ability is ready every wave; shards matter mid-wave
+
+- `startWave` sets `scene.abilityReadyAt` to now (Aegis already refilled
+  there). The ready chime plays once per use: already charged ⇒ no
+  re-chime; still charging ⇒ one chime (`abilityChargeArmed`).
+- Each shard the ship picks up itself during the wave takes **0.5 s** off
+  the ability's remaining cooldown (per shard on screen, any "+N";
+  never past ready; no-op when charged). Swept shards and HALO's Hue
+  Nova shards (`sweeping: true`) don't count. The HUD ring and ✦ button
+  show a small gold "−0.5s" tick (capped, no flash, only when time was
+  really taken off); finishing the recharge plays the ready chime once.
+- **A shard pays what it shows**: `collect` banks `rec.value`, not 1.
+  **Singularity** drops every enemy at its normal value (type, elite
+  bonus, Wealth) via one shared drop-value function. Boss/Greed/Nova
+  shards stay 1. Baseline haul through wave 10: ~85 → ~138 shards.
+- Text: How to Play replaces the two ship-ability lines with
+  `GRAB SHARDS MID-WAVE: EACH ONE CUTS 0.5S OFF YOUR` /
+  `ABILITY'S RECHARGE. IT ALSO REFILLS EVERY WAVE.` Magnet card and
+  Hangar Magnetism say reach buys earlier abilities.
+
+## v6-M5: older versions must not wipe newer progress
+
+Every save also writes the same JSON to **`huebreaker.save.backup`** (a
+second key only this version touches; `SAVE_KEY` unchanged, main key
+written exactly as today). On load both keys are merged (pure
+`src/logic/saveMerge.js`): unions of `unlockedShips`, `ownedCosmetics`,
+`metEnemies`, `metBosses`, `metModifiers`, completed missions; per-id
+maximum for kill counts, stats counters and perm tiers; per-id minimum
+for `bossBestTimes`; `equippedShip`: if the main key shows the starter
+but the backup's ship is unlocked after the merge, restore the backup's.
+Shards, high score and settings come from the **main** key (an older
+version may have legitimately spent/changed them); a setting the main
+key lacks entirely comes from the backup. Missing/corrupt backup is
+ignored; a good backup rescues a missing/corrupt main key. Writing the
+backup starts from the existing backup JSON and carries over unknown
+top-level fields, settings keys, list ids and ids inside `perm`/`kills`/
+`bossBestTimes`/`stats.bosses`/`stats.ships` (v6 is the older version
+one day). The higher-version write refusal applies to the backup too.
+Progress already wiped by an older session before this shipped cannot
+come back.
+
+## v6-M6/M7: pause and placement bugs
+
+- Pause bookkeeping shifts **every** boss timestamp (v5 bosses included,
+  thread `regrowAt`/`reweaveAt`, `bossFightStartMs`), walked by a test
+  over every boss kind. Quit to Hangar banks only once the scene change
+  is accepted. Codex over How to Play from Title no longer stops the
+  attract backdrop.
+- Viewport: the frame's rect in the parent is measured (same-origin,
+  readable) and subtracted from parent offsets. A diver's pre-dive
+  `targetX` is re-projected on resize (`projectX`), as mid-dive paths
+  already are.

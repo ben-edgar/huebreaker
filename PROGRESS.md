@@ -1,5 +1,55 @@
 # PROGRESS
 
+**Where I am (updated after every milestone):** v6 DONE — M1–M7 all committed, Final QA run. PR: see end of morning summary below.
+
+# Morning summary (overnight-v6)
+
+Seven milestones, each worker → reviewer → fix-ups, committed and pushed. Baseline (per Ben: the first background full-suite run overlapped M1 edits and does not count): v5 final — 809 unit tests, full e2e 313/314 with flaky timing specs green on solo retry.
+
+- **M1 — the run-killing bug is dead.** A BINARY orb hit while flying in can no longer settle into a hp-0 formation enemy: one shared `settleToFormation` guard covers every settle site, and a >2 s (unpaused) stuck-enemy safety net rescues through the normal kill path. Resize while down rebuilds in the new slot.
+- **M2 — lift to flip.** On touch, lifting the steering finger flips hue (one lift = one flip, same handler as ◆); no flip on buttons, second finger, cancel, pause, cards, respawn gap, WAVE intro, death or run-over. Touch HowTo line and tutorial hint updated.
+- **M3 — smoother, fairer.** Keyboard ramp 90 ms up / 60 ms down (frame-rate independent), ship speed boost capped at 1.4× (formation spacing unchanged). One shared gap rule (≥170×shipSpeedScale between bullet centres, centre clamped in the wall, reachability ≤85% for ANVIL) for Warden (8 walls), CONDUCTOR (named 8, lane matches) and WEAVER (separate 130×scale gap). Checkpoint: 840 unit, 332/332 e2e.
+- **M4 — abilities and shards matter mid-wave.** Ability fully charged every wave (one ready chime); each self-collected shard cuts 0.5 s off its cooldown (swept/Nova shards don't; HUD + ✦ show −0.5s ticks). Shards pay what they show (`collect` banks `value`, not 1); Singularity drops every enemy at normal value. HowTo/Magnet/Magnetism explain why reach helps.
+- **M5 — older versions can't wipe newer progress.** Every save also writes `huebreaker.save.backup`; load merges both keys (unions, per-id maxima, best-time minima, main wins for shards/score/settings, unknown future fields preserved on write). Reproduction test loads save-v5 with the actual v4 code (`git show acb0d6e`, vendored in tests/fixtures/v4/) and restores everything. Checkpoint: 865 unit, 345/347 full-suite (2 load flakes green solo).
+- **M6 — pause/menu bugs.** Every v5 boss clock pause-shifted (pure `bossClocks.js` + source-scan test, incl. `bossFightStartMs`); Codex over HowTo no longer kills the Title attract; Quit to Hangar banks only when the scene change is accepted.
+- **M7 — placement.** Pinch-zoomed parent offsets now subtract the frame's position (frame below a header no longer parks the game too low); pre-dive `targetX` re-projects on resize.
+
+**What to try first:** shoot a BINARY orb while it flies in (wave 7); lift to flip on a phone; a Warden fight with ANVIL; grab shards mid-wave and watch the ability ring jump; then open an older version, make a change, and see v6 restore the new ships/codex.
+
+**What's still rough:** full-suite timing specs still flake under load (both Final QA failures passed solo); the Warden screenshot in Final QA caught the attract demo instead of a live fight (the m3-gaps e2e proves lane == real opening, and M3 workers inspected Warden/Conductor screenshots at three sizes).
+
+**Saves:** SAVE_KEY unchanged; v4/v5/v6 fixtures all load with nothing lost (saveCompat extended); data a v4 session already wiped before tonight cannot come back.
+
+**Final QA:** 873 unit tests pass; full e2e 350/351 (missions flake green on solo retry). README updated (touch lift, ability recharge, backup key).
+
+**3 next ideas:** (1) v7 ghost trace + key bindings (already flagged in M5 as the future-unknown-field test case); (2) a shard-recharge readout number on the ability ring for readability at 60 fps; (3) reduce full-suite flake by making perf/playthrough waits adaptive.
+
+## Unfinished milestones
+
+None — M1 to M7 all done, Final QA run.
+
+PR: (URL appended below after creation)
+
+## v6 M4 — ability/shards (DONE) / M5 — save backup+merge (DONE) (Ben's note: the first background full-suite run overlapped M1 edits and does NOT count): v5 final result — 809 unit tests pass; full e2e 313/314, flaky timing specs green on solo retry.
+
+## v6 M4 — ability/shards (DONE) / M5 — save backup+merge (DONE)
+
+- M4: abilityReadyAt reset in startWave (chime once via abilityChargeArmed); direct pickups −0.5s (shardRecharge.js, sweeping excluded), HUD/✦ ticks; collect banks rec.value; Singularity drops at normal value via shared dropAmount. Unit 852.
+- M5: BACKUP_KEY + mergeSaves/mergeUnknownIntoBackup; v4 fixture (git show acb0d6e) reproduction + m5-backup e2e 4/4. Unit 865. Checkpoint full suite: 345/347 — perf (20.14 vs 20 ms) + playthrough-desktop movement fail only under load, both pass solo.
+
+## v6 M2 — lift-to-flip (DONE) / M3 — movement + fair gaps (DONE)
+
+- M2: steering lift flips once via same onFlip (liftFlip.js gates incl. wasCanceled, respawn/waveCard/stoppingAt, currentlyOver); touch HowTo line + tutorial hint with 1 s gate. Unit 824; m2-lift 10/10.
+- M3: shipMotion ramp 90/60 ms + shipSpeedScale cap 1.4; gaps.js shared rule (170×scale, centre clamped, reachability ≤85%) — Warden 8 walls, CONDUCTOR_WALLS_PER_CROSSING=8, WEAVER_GAP_PX 130×scale. Checkpoint: 840 unit, 332/332 e2e.
+
+## v6 M1 — BINARY rebuild bug (DONE)
+
+- Shared `settleToFormation` guard (`src/entities/enemies/settle.js`) at every `'formation'` site (fly-in, rebuild, pre-dive, `beginReturn`, both relayout paths): never overwrites `'down'`; rebuild still ends hp 1/alpha 1/swaying. Relayout snaps downed orbs onto the new slot without settling.
+- Safety net: hp≤0 enemies outside the `'down'` rebuild window for >2 s of unpaused time are rescued via the normal kill path, counted in `scene.stuckRescues` (`src/logic/stuck.js`).
+- Checks: new `tests/e2e/m1-binary.json` (4 specs, failed 0/4 pre-fix, 4/4 after) + `tests/stuck.test.js`; unit 814 pass; m1+m7 e2e 16/16. Reviewer fix: `rescueStuckEnemy` no longer mutates a guardian-shielded ally.
+
+# PROGRESS (v5 history)
+
 **Where I am (updated after every milestone):** DONE — all 15 milestones,
 Final QA, and the morning summary below. PR: see the end of the summary.
 

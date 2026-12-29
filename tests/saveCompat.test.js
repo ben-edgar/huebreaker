@@ -132,6 +132,31 @@ function assertNothingLostV5(save, label) {
   }
 }
 
+// --- v6 (generated with the v6 save module's own writers from the v5 fixture) ---
+const FIXTURE_V6_TEXT = readFileSync(
+  new URL('./fixtures/save-v6.json', import.meta.url), 'utf8');
+const V6 = JSON.parse(FIXTURE_V6_TEXT);
+
+test('a v6 save loads with nothing lost', () => {
+  const save = loadSave(storageWith(FIXTURE_V6_TEXT));
+  assert.equal(save.shards, V6.shards, 'v6 shards changed');
+  assert.equal(save.highScore, V6.highScore, 'v6 highScore changed');
+  assert.equal(save.equippedShip, V6.equippedShip, 'v6 equipped ship changed');
+  for (const id of V6.unlockedShips) {
+    assert.ok(save.unlockedShips.includes(id), `v6: lost ship ${id}`);
+  }
+  for (const [id, n] of Object.entries(V6.kills)) {
+    assert.ok(save.kills[id] >= n, `v6: kill count ${id} lowered`);
+  }
+  for (const [id, t] of Object.entries(V6.bossBestTimes)) {
+    assert.ok(save.bossBestTimes[id] <= t && save.bossBestTimes[id] > 0,
+      `v6: best time ${id} worsened or lost`);
+  }
+  for (const [track, tier] of Object.entries(V6.perm)) {
+    assert.ok(save.perm[track] >= tier, `v6: perm.${track} lowered`);
+  }
+});
+
 test('a v5 save loads with nothing lost', () => {
   assertNothingLostV5(loadSave(storageWith(FIXTURE_V5_TEXT)), 'load');
 });

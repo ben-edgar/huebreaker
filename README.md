@@ -8,11 +8,12 @@ at runtime with jsfxr.
 
 ## Who writes the code
 
-Only my local model, Qwen 4 35B A3B, edits the game's production code. It runs
-unattended overnight in the pi harness, one `OVERNIGHT*.md` prompt per version,
-each on its own `overnight-vN` branch. Other tools and models can review the
-code, build test tooling and help with setup, but they don't change the game
-itself: bugs they find go into the next overnight prompt.
+Only my local models edit the game's production code. Qwen 4 35B A3B wrote v1
+to v5, and Muse Glimmer 1.5 30B writes v6. They run unattended overnight in the
+Pi harness, one `OVERNIGHT*.md` prompt per version, each on its own
+`overnight-vN` branch. Other tools and models can review the code, build test
+tooling and help with setup, but they don't change the game itself: bugs they
+find go into the next overnight prompt.
 
 ## How to play
 

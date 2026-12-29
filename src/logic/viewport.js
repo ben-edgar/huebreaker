@@ -30,6 +30,22 @@ function offsetOf(v) {
 }
 
 /**
+ * Read one frame-offset component safely: a throwing getter (hostile /
+ * unreadable frame rect) or a non-finite / negative value is treated as
+ * absent (0), exactly like a hostile parent offset.
+ * @param {unknown} frameRect frame rect in PARENT DOCUMENT coordinates
+ * @param {'top' | 'left'} key
+ * @returns {number}
+ */
+function frameOffsetOf(frameRect, key) {
+  try {
+    return offsetOf(frameRect?.[key]);
+  } catch (_e) {
+    return 0;
+  }
+}
+
+/**
  * The VISIBLE viewport of a window: where the game should lay itself out.
  *
  * Rules (DESIGN v4-M1):
@@ -52,9 +68,19 @@ function offsetOf(v) {
  *        window.visualViewport (or null when the browser has none)
  * @param {unknown} [parent] the parent window when framed
  *        (window.parent); null/undefined when not framed
+ * @param {{top?: number, left?: number} | null | undefined} [frameRect]
+ *        the frame element's top/left in PARENT DOCUMENT coordinates
+ *        (the caller converts the viewport-relative
+ *        getBoundingClientRect() by the parent's scroll offsets; the
+ *        read is guarded there, so unreadable/cross-origin gives null).
+ *        Only used when the parent's intersection wins: the parent's
+ *        offsets are document coordinates, so the frame's own document
+ *        offset must be subtracted — a frame below a header bar
+ *        otherwise parks the game one header too low. Hostile values
+ *        are treated as absent (0).
  * @returns {{width: number, height: number, top: number, left: number}}
  */
-export function visibleViewport(win, vv, parent) {
+export function visibleViewport(win, vv, parent, frameRect) {
   const winW = positive(win && win.innerWidth);
   const winH = positive(win && win.innerHeight);
 
@@ -87,16 +113,21 @@ export function visibleViewport(win, vv, parent) {
       const pvH = positive(pvv && pvv.height);
       let interW = (pW === null) ? null : ((pvW === null) ? pW : Math.min(pW, pvW));
       let interH = (pH === null) ? null : ((pvH === null) ? pH : Math.min(pH, pvH));
-      // The frame fills the parent document, so the parent's visible rect
-      // is directly comparable with our own numbers (no coordinate maths).
+      // The parent's visible rect is directly comparable with our own
+      // numbers (no coordinate maths beyond the frame-offset subtraction
+      // below, which only shifts the origin).
       if (interW !== null && interH !== null
         && width !== null && height !== null
         && interW < width && interH < height) {
         width = interW;
         height = interH;
+        // v6-M7(e): subtract where the frame itself sits in the parent
+        // document. The frame does not necessarily fill the parent page
+        // (the website puts it below a header), so the parent's visible
+        // offset counts the header's pixels too.
         parentOffsets = {
-          top: offsetOf(pvv && pvv.offsetTop),
-          left: offsetOf(pvv && pvv.offsetLeft),
+          top: Math.max(0, offsetOf(pvv && pvv.offsetTop) - frameOffsetOf(frameRect, 'top')),
+          left: Math.max(0, offsetOf(pvv && pvv.offsetLeft) - frameOffsetOf(frameRect, 'left')),
         };
       }
     } catch (_e) {

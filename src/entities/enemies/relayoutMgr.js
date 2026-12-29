@@ -3,16 +3,37 @@
 import { shapeSlots, slotSpanX, NARROW_PILLAR_WIDTH } from '../../logic/formation.js';
 import { playfieldOf, playfieldDisplayWidth } from '../../ui/viewport.js';
 import {
-  reactionGapMinY, reactionGapSlotMaxY,
+  reactionGapMinY, reactionGapSlotMaxY, projectX, clampIntoField,
 } from '../../logic/playfield.js';
 import {
   SNIPER_FIRST_SHOT_MS, MINER_HOVER_RATIO, MINER_FIRST_DROP_MS,
 } from '../../logic/roster.js';
 import {
-  ENEMY_W, SPACING_Y, TOP_Y, SWAY_AMPLITUDE,
+  ENEMY_W, SPACING_Y, TOP_Y, SWAY_AMPLITUDE, DIVE_MARGIN,
 } from './constants.js';
 import { reprojectDive } from './relayout.js';
 import { settleToFormation } from './settle.js';
+
+/**
+ * Re-project a pre-diving enemy's waiting target onto the new field
+ * (v6-M7(f)): the same projectX + dive-margin clamp relayout applies
+ * to mid-dive control points, so a resize during the 350 ms tell does
+ * not leave the dive aiming at the old field's coordinates. The
+ * tell's own clock and pattern are untouched — this only moves the
+ * captured target (and the diver, onto its new slot), never re-aims
+ * at the player. Without an old field there is nothing to project
+ * from, but the diver still waits in its (recomputed) slot.
+ * @param {object} enemy a 'pre-diving' enemy (baseX/baseY already updated)
+ * @param {{x: number, width: number}|null} oldField previous playfield rect
+ * @param {{x: number, width: number, y: number, height: number}} field current playfield rect
+ */
+function reprojectPreDive(enemy, oldField, field) {
+  if (enemy.preDive && oldField) {
+    enemy.preDive.targetX = clampIntoField(
+      projectX(enemy.preDive.targetX, oldField, field), field, DIVE_MARGIN);
+  }
+  enemy.setPosition(enemy.baseX, enemy.baseY);
+}
 
 /**
  * Re-place the formation against the CURRENT playfield rect after a
@@ -80,6 +101,10 @@ export function relayoutFormation(mgr, oldField = null, newField = null) {
           && enemy.behavior === 'sniper') {
           enemy.nextShotAt = enemy.settleTimeMs + SNIPER_FIRST_SHOT_MS;
         }
+      } else if (enemy.state === 'pre-diving') {
+        // v6-M7(f): same as the grid branch below — re-project the
+        // waiting target and wait in the new slot.
+        reprojectPreDive(enemy, oldField, field);
       } else if (enemy.state === 'down') {
         // v6-M1: a downed orb keeps its rebuild clock, but its fly-in
         // tween must not drag it to the OLD slot — stop it and snap to
@@ -109,6 +134,13 @@ export function relayoutFormation(mgr, oldField = null, newField = null) {
       mgr.scene.tweens.killTweensOf(enemy);
       enemy.flyInTween = null;
       enemy.setPosition(enemy.baseX, enemy.baseY);
+    } else if (slot && enemy.state === 'pre-diving') {
+      // v6-M7(f): the 350 ms tell hangs the diver in place, so a resize
+      // during it left both the diver and preDive.targetX in the OLD
+      // field. Re-project the waiting target (no re-aim: the launch
+      // still uses this captured target, just on the new field) and
+      // snap the diver onto its new slot.
+      reprojectPreDive(enemy, oldField, field);
     } else if (enemy.state === 'diving' && enemy.dive && oldField) {
       // v3 M1a resize safety (fixes v2's mid-dive quirk): re-project the
       // bezier control points / kamikaze origin by the rect change, then
